@@ -75,6 +75,10 @@ def build_app(
     app.include_router(access.router())
     app.include_router(business_definitions_router(store, access))
 
+    @app.get("/health")
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
+
     @app.post("/api/chats", status_code=201)
     def create_chat(session: Annotated[ChatSession, session_required]) -> dict:
         return store.create_conversation(session)
