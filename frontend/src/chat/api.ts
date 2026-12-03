@@ -1,0 +1,86 @@
+import { request } from "../lib/api"
+export type Scalar = string | number | boolean | null
+export type Result = { columns: string[]; rows: Scalar[][]; truncated: boolean }
+export type TurnPerformance = {
+  turn_ms: number
+  sql_generation_ms: number
+  analytics_database_ms: number
+  analytics_queries: number
+  model_requests: number
+  prompt_tokens: number
+  completion_tokens: number
+}
+
+type EventPayloads = {
+  sql_generated: { sql: string; attempt: number }
+  validating: { attempt: number }
+  running: { attempt: number }
+  repairing: { attempt: number; message: string }
+  answer_ready: { answer: string; duration_ms: number; result: Result; performance?: TurnPerformance }
+  clarification: { message: string }
+  error: { message: string; status_code?: number }
+}
+
+type EventKind = keyof EventPayloads
+export type TurnEvent = {
+  [Kind in EventKind]: { sequence: number; kind: Kind; data: EventPayloads[Kind] }
+}[EventKind]
+export type TurnStatus = "queued" | "running" | "completed" | "clarification" | "failed"
+export type Turn = { id: string; question: string; status: TurnStatus; events: TurnEvent[] }
+export type Chat = { id: string; title: string; created_at: string; updated_at: string }
+export type Conversation = Chat & { turns: Turn[] }
+
+export const listChats = (signal?: AbortSignal) => request<Chat[]>("/api/chats", { signal })
+export const createChat = () => request<Chat>("/api/chats", { method: "POST" })
+export const getChat = (chatId: string, signal?: AbortSignal) =>
+  request<Conversation>(`/api/chats/${chatId}`, { signal })
+export const submitTurn = (chatId: string, question: string, key: string) =>
+  request<{ turn_id: string }>(`/api/chats/${chatId}/turns`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+    body: JSON.stringify({ question }),
+  })
+
+export function statusAfter(event: TurnEvent): TurnStatus {
+  switch (event.kind) {
+    case "answer_ready":
+      return "completed"
+    case "clarification":
+      return "clarification"
+    case "error":
+      return "failed"
+    default:
+      return "running"
+  }
+}
+
+export function subscribeToTurn(
+  turnId: string,
+  after: number,
+  onEvent: (event: TurnEvent) => void,
+  onConnection: (state: "connected" | "reconnecting" | "closed") => void,
+) {
+  const source = new EventSource(`/api/turns/${turnId}/events?after=${after}`)
+  const events: EventKind[] = [
+    "sql_generated", "validating", "running", "repairing", "answer_ready", "clarification", "error",
+  ]
+  source.onopen = () => onConnection("connected")
+  source.onerror = (event) => {
+    if (!(event instanceof MessageEvent)) {
+      onConnection(source.readyState === EventSource.CLOSED ? "closed" : "reconnecting")
+    }
+  }
+
+  for (const kind of events) {
+    source.addEventListener(kind, (message) => {
+      if (!(message instanceof MessageEvent)) return
+      const event = { kind, sequence: Number(message.lastEventId), data: JSON.parse(message.data) } as TurnEvent
+      onEvent(event)
+      if (statusAfter(event) !== "running") {
+        source.close()
+        onConnection("connected")
+      }
+    })
+  }
+  return () => source.close()
+}

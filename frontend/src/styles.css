@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #fbfbfa;
+  --color-panel: #f7f7f5;
+  --color-selected: #efefec;
+  --color-edge: #e6e6e3;
+  --color-ink: #18181b;
+  --color-muted: #5b5b63;
+  --color-action: #262628;
+  --color-pine: #386657;
+  --color-error: #8d2929;
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", monospace;
+}
+
+@layer base {
+  html,
+  body {
+    @apply overflow-hidden overscroll-none;
+  }
+
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-pine;
+  }
+
+  ::selection {
+    background: #dbe7df;
+  }
+}

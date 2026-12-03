@@ -4,3 +4,5 @@ __pycache__/
 .venv/
 .env
 .querymind-postgres/
+node_modules/
+frontend/dist/

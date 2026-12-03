@@ -1,6 +1,6 @@
 # QueryMind
 
-QueryMind is a conversational analytics project for a synthetic Indian e-commerce marketplace. The command-line analyst turns English questions into PostgreSQL queries and streams progress and results as JSON.
+QueryMind is a conversational analytics project for a synthetic Indian e-commerce marketplace. The analyst turns English questions into PostgreSQL queries and streams progress and results to a React chat interface.
 
 ## Dataset
 
@@ -8,7 +8,36 @@ A full snapshot contains **100,000 orders across 12 delivery cities**, with 11 r
 
 The generator models repeat shoppers, multiple delivery addresses, failed payment attempts, split payments, and partial shipments and returns. A seed reproduces the same snapshot. Use seeds `1729` and `2718` to compare the same queries on different data.
 
-## Ask a question
+## Run the chat app
+
+Apply the [chat migration](backend/db/migrations/003_chat.sql) once to your local chat database. You can use the fixture database created below.
+
+```sh
+psql -X -d querymind_fixture -v ON_ERROR_STOP=1 --single-transaction \
+  -f backend/db/migrations/003_chat.sql
+```
+
+Set `QUERYMIND_CHAT_DATABASE_URL` in `backend/.env` to the `querymind_chat` role's connection string. For a password-based connection, set the role password in psql with `\password querymind_chat`. Keep the analytics connection on the separate `querymind_reader` role.
+
+Start the API and Vite in separate terminals from the project root.
+
+```sh
+cd backend
+uv sync --locked
+uv run --locked --no-sync --env-file .env uvicorn querymind.api:create_app --factory --host 127.0.0.1 --port 8000
+```
+
+```sh
+cd frontend
+npm ci
+npm run dev -- --host 127.0.0.1
+```
+
+Open [localhost:5173](http://localhost:5173) and choose the Electronics question. The chat shows the generated SQL, progress, and the result table. Refresh or reopen the chat from the sidebar to see its saved turns. For this milestone, keep the app on loopback because the local chat API shares history across browsers that can reach it.
+
+The API stores each turn before returning its SSE URL. A worker claims the turn in PostgreSQL and persists events in order. Disconnecting the browser leaves the worker running. Reconnecting with an event ID replays missed progress, and retries with the same idempotency key reuse the original turn.
+
+## Ask from the command line
 
 Use the fixture below or an existing marketplace snapshot. Apply the [read-only role migration](backend/db/migrations/002_query_reader.sql) to the database you want to query. For a local password-based connection, set the role password from psql with `\password querymind_reader`.
 
@@ -40,3 +69,5 @@ The [Electronics payments reference query](backend/db/reference/electronics_paym
 From `backend/`, install the Python dependencies with `uv sync --locked` and run `uv run --locked --no-sync python -m unittest discover -s tests -v`. To also run the PostgreSQL fulfilment test, apply migrations 001, 002, and 004 to a separate empty database and set `QUERYMIND_TEST_FULFILMENT_DATABASE_URL` to its owner connection string.
 
 Set `QUERYMIND_TEST_DATABASE_URL` to the fixture's reader connection to include the PostgreSQL query tests. The tests exercise the workflow with model doubles and use zero Groq quota.
+
+To include the chat API and SSE integration tests, also set `QUERYMIND_TEST_CHAT_DATABASE_URL` to the fixture's chat connection after applying migration 003.

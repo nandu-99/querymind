@@ -1,0 +1,203 @@
+import json
+import os
+import socket
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from http.client import HTTPConnection
+from threading import Event, Thread
+from unittest.mock import Mock
+from uuid import uuid4
+
+import psycopg
+import uvicorn
+from fastapi.testclient import TestClient
+
+from querymind.api import build_app
+from querymind.chat.store import ChatStore
+from querymind.database import PostgresExecutor
+from querymind.model import QueryPlan
+from querymind.sql_semantics import DELIVERY_JOIN_HINT
+from querymind.workflow import QueryWorkflow
+from test_query_workflow import QUESTION, REFERENCE_SQL
+
+
+class FixtureModel:
+    def __init__(self):
+        self.calls = 0
+
+    def plan(self, *, question, context, feedback=None):
+        self.calls += 1
+        return QueryPlan(sql=REFERENCE_SQL)
+
+
+@unittest.skipUnless(os.getenv("QUERYMIND_TEST_CHAT_DATABASE_URL") and os.getenv("QUERYMIND_TEST_DATABASE_URL"),
+                     "Set the chat and reader test database URLs to run API integration tests.")
+class ChatApiTests(unittest.TestCase):
+    def setUp(self):
+        self.store = ChatStore(os.environ["QUERYMIND_TEST_CHAT_DATABASE_URL"])
+        self.model = FixtureModel()
+        self.workflow = QueryWorkflow(self.model, PostgresExecutor(os.environ["QUERYMIND_TEST_DATABASE_URL"]))
+
+    def test_history_and_reconnect_reuse_completed_turn(self):
+        headers = {"Idempotency-Key": str(uuid4())}
+        with TestClient(build_app(self.store, self.workflow)) as client:
+            chat = client.post("/api/chats").json()
+            chat_path = f"/api/chats/{chat['id']}"
+            endpoint = f"{chat_path}/turns"
+
+            accepted = client.post(endpoint, json={"question": QUESTION}, headers=headers)
+            self.assertEqual(accepted.status_code, 202)
+
+            with ThreadPoolExecutor(4) as pool:
+                retries = list(pool.map(
+                    lambda _: client.post(endpoint, json={"question": QUESTION}, headers=headers), range(4)
+                ))
+            self.assertTrue(all(retry.status_code == 200 and retry.json() == accepted.json() for retry in retries))
+            self.assertEqual(client.post(endpoint, json={"question": "Another question"}, headers=headers).status_code, 409)
+
+            stream_path = accepted.json()["events_url"]
+            stream = client.get(stream_path)
+            self.assertTrue(stream.headers["content-type"].startswith("text/event-stream"))
+            event_names = [line for line in stream.text.splitlines() if line.startswith("event:")]
+            self.assertEqual(event_names, [
+                "event: sql_generated", "event: validating", "event: running", "event: answer_ready",
+            ])
+            self.assertEqual(self.model.calls, 1)
+
+        with TestClient(build_app(self.store, self.workflow)) as client:
+            resumed = client.get(stream_path, headers={"Last-Event-ID": "2"})
+            self.assertIn("id: 3\nevent: running", resumed.text)
+            self.assertIn("id: 4\nevent: answer_ready", resumed.text)
+            self.assertNotIn("sql_generated", resumed.text)
+            self.assertEqual(client.get(stream_path, headers={"Last-Event-ID": "4"}).status_code, 204)
+            self.assertEqual(client.get(stream_path, params={"after": 5}).status_code, 400)
+            self.assertIn(chat["id"], [row["id"] for row in client.get("/api/chats").json()])
+
+            turns = client.get(chat_path).json()["turns"]
+            self.assertEqual(len(turns), 1)
+            self.assertEqual(turns[0]["status"], "completed")
+            self.assertEqual(turns[0]["events"][-1]["data"]["result"]["rows"], [
+                ["Bengaluru", "9098.00"], ["Hyderabad", "6497.00"], ["Pune", "4399.00"],
+            ])
+            self.assertEqual(self.model.calls, 1)
+
+    def test_stream_repairs_delivery_address_join_before_execution(self):
+        invalid = REFERENCE_SQL.replace("addresses.id = orders.delivery_address_id", "addresses.customer_id = orders.id")
+        model = Mock()
+        model.plan.side_effect = [QueryPlan(sql=invalid), QueryPlan(sql=REFERENCE_SQL)]
+        executor = PostgresExecutor(os.environ["QUERYMIND_TEST_DATABASE_URL"])
+        workflow = QueryWorkflow(model, executor, executor.load_catalog)
+        with TestClient(build_app(self.store, workflow)) as client:
+            chat_id = client.post("/api/chats").json()["id"]
+            chat_path = f"/api/chats/{chat_id}"
+            accepted = client.post(f"{chat_path}/turns", json={"question": QUESTION},
+                                   headers={"Idempotency-Key": str(uuid4())})
+            self.assertEqual(accepted.status_code, 202)
+            stream = client.get(accepted.json()["events_url"])
+            events = [line.removeprefix("event: ") for line in stream.text.splitlines() if line.startswith("event: ")]
+            self.assertEqual(events, ["sql_generated", "validating", "repairing", "sql_generated", "validating",
+                                      "running", "answer_ready"])
+            self.assertIn(DELIVERY_JOIN_HINT, stream.text)
+            self.assertIn(DELIVERY_JOIN_HINT, model.plan.call_args.kwargs["feedback"])
+            turn = client.get(chat_path).json()["turns"][0]
+            self.assertEqual(turn["events"][-1]["data"]["result"]["rows"], [
+                ["Bengaluru", "9098.00"], ["Hyderabad", "6497.00"], ["Pune", "4399.00"],
+            ])
+
+    def test_processing_continues_without_an_event_listener(self):
+        submitted = Event()
+
+        class SignallingModel(FixtureModel):
+            def plan(self, **kwargs):
+                submitted.set()
+                return super().plan(**kwargs)
+
+        model = SignallingModel()
+        workflow = QueryWorkflow(model, PostgresExecutor(os.environ["QUERYMIND_TEST_DATABASE_URL"]))
+        with TestClient(build_app(self.store, workflow)) as client:
+            chat = client.post("/api/chats").json()
+            accepted = client.post(f"/api/chats/{chat['id']}/turns", json={"question": QUESTION},
+                                   headers={"Idempotency-Key": str(uuid4())})
+            self.assertEqual(accepted.status_code, 202)
+            self.assertTrue(submitted.wait(timeout=5))
+        self.assertEqual(model.calls, 1)
+
+    def test_expired_running_turn_becomes_failed_without_rerunning(self):
+        chat = self.store.create_conversation()
+        turn_id, _ = self.store.submit_turn(chat["id"], QUESTION, str(uuid4()))
+        self.assertEqual(self.store.claim_next_turn()["id"], turn_id)
+        with psycopg.connect(self.store.dsn) as connection:
+            connection.execute("""
+                UPDATE chat.turns SET lease_until = clock_timestamp() - INTERVAL '1 second' WHERE id = %s
+                """, (turn_id,))
+        self.assertIsNone(self.store.claim_next_turn())
+        batch = self.store.read_events(turn_id, 0)
+        self.assertEqual(batch.status, "failed")
+        self.assertEqual([event["kind"] for event in batch.events], ["error"])
+
+    def test_live_sse_disconnect_during_execution_does_not_duplicate_query(self):
+        executing = Event()
+        release_query = Event()
+
+        class PausedExecutor(PostgresExecutor):
+            calls = 0
+
+            def execute(self, sql):
+                self.calls += 1
+                executing.set()
+                if not release_query.wait(timeout=10):
+                    raise TimeoutError("The test did not release the pending query.")
+                return super().execute(sql)
+
+        executor = PausedExecutor(os.environ["QUERYMIND_TEST_DATABASE_URL"])
+        workflow = QueryWorkflow(self.model, executor)
+        server = uvicorn.Server(uvicorn.Config(
+            build_app(self.store, workflow), log_level="error", timeout_graceful_shutdown=5,
+        ))
+
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            port = listener.getsockname()[1]
+            thread = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+            thread.start()
+            try:
+                with closing(HTTPConnection("127.0.0.1", port, timeout=8)) as client:
+                    client.request("POST", "/api/chats")
+                    chat = json.loads(client.getresponse().read())
+                    path = f"/api/chats/{chat['id']}"
+                    body = json.dumps({"question": QUESTION})
+                    headers = {"Content-Type": "application/json", "Idempotency-Key": str(uuid4())}
+                    client.request("POST", f"{path}/turns", body=body, headers=headers)
+                    response = client.getresponse()
+                    self.assertEqual(response.status, 202)
+                    turn = json.loads(response.read())
+
+                    with closing(HTTPConnection("127.0.0.1", port, timeout=8)) as stream:
+                        stream.request("GET", turn["events_url"])
+                        with closing(stream.getresponse()) as response:
+                            self.assertEqual(response.readline(), b"id: 1\n")
+                            self.assertEqual(response.readline(), b"event: sql_generated\n")
+                            self.assertTrue(executing.wait(timeout=5))
+
+                    client.request("GET", path)
+                    snapshot = json.loads(client.getresponse().read())
+                    self.assertEqual(snapshot["turns"][0]["status"], "running")
+                    client.request("POST", f"{path}/turns", body=body, headers=headers)
+                    duplicate = client.getresponse()
+                    self.assertEqual(duplicate.status, 200)
+                    self.assertEqual(json.loads(duplicate.read()), turn)
+
+                    release_query.set()
+                    client.request("GET", turn["events_url"], headers={"Last-Event-ID": "1"})
+                    replay = client.getresponse().read()
+                    self.assertTrue(replay.startswith(b"id: 2\nevent: validating\n"))
+                    self.assertIn(b"id: 4\nevent: answer_ready\n", replay)
+
+                    self.assertEqual(executor.calls, 1)
+                    self.assertEqual(self.model.calls, 1)
+            finally:
+                release_query.set()
+                server.should_exit = True
+                thread.join(timeout=8)
