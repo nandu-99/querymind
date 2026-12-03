@@ -17,6 +17,19 @@ class IdempotencyConflict(ValueError):
     pass
 
 
+class GuestLimitReached(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class ChatSession:
+    id: UUID
+    is_owner: bool
+
+    def scope(self) -> tuple[UUID, bool]:
+        return self.id, self.is_owner
+
+
 @dataclass(frozen=True)
 class EventBatch:
     status: str
@@ -34,26 +47,45 @@ class ChatStore:
     def check_connection(self) -> None:
         with self.connect() as connection:
             row = connection.execute("""
-                SELECT current_user AS role, to_regclass('chat.turns') AS table_name
+                SELECT current_user AS role, EXISTS (
+                    SELECT FROM information_schema.columns
+                    WHERE table_schema = 'chat' AND table_name = 'conversations' AND column_name = 'deleted_at'
+                ) AS deletion_ready
                 """).fetchone()
-        if row["role"] != "querymind_chat" or row["table_name"] is None:
-            raise RuntimeError("Configure the querymind_chat connection and install migration 003_chat.sql.")
+        if row["role"] != "querymind_chat" or not row["deletion_ready"]:
+            raise RuntimeError("Configure the querymind_chat connection and install migrations through 007_delete_chats.sql.")
 
-    def create_conversation(self) -> dict:
+    def create_session(self, lifetime_seconds: int) -> UUID:
+        session_id = uuid4()
+        with self.connect() as connection:
+            connection.execute("""
+                INSERT INTO chat.sessions (id, expires_at)
+                VALUES (%s, statement_timestamp() + %s * INTERVAL '1 second')
+                """, (session_id, lifetime_seconds))
+        return session_id
+
+    def active_session(self, session_id: UUID) -> bool:
         with self.connect() as connection:
             return connection.execute("""
-                INSERT INTO chat.conversations (id, title) VALUES (%s, 'New chat')
-                RETURNING id, title, created_at, updated_at
-                """, (uuid4(),)).fetchone()
+                SELECT 1 FROM chat.sessions WHERE id = %s AND expires_at > statement_timestamp()
+                """, (session_id,)).fetchone() is not None
 
-    def list_conversations(self, limit: int) -> list[dict]:
+    def create_conversation(self, session: ChatSession) -> dict:
+        with self.connect() as connection:
+            return connection.execute("""
+                INSERT INTO chat.conversations (id, title, session_id) VALUES (%s, 'New chat', %s)
+                RETURNING id, title, created_at, updated_at
+                """, (uuid4(), session.id)).fetchone()
+
+    def list_conversations(self, limit: int, session: ChatSession) -> list[dict]:
         with self.connect() as connection:
             return connection.execute("""
                 SELECT id, title, created_at, updated_at FROM chat.conversations
+                WHERE deleted_at IS NULL AND (session_id = %s OR (%s AND session_id IS NULL))
                 ORDER BY updated_at DESC, id LIMIT %s
-                """, (limit,)).fetchall()
+                """, (*session.scope(), limit)).fetchall()
 
-    def get_conversation(self, conversation_id: UUID) -> dict | None:
+    def get_conversation(self, conversation_id: UUID, session: ChatSession) -> dict | None:
         with self.connect() as connection:
             return connection.execute("""
                 SELECT c.id, c.title, c.created_at, c.updated_at,
@@ -73,17 +105,43 @@ class ChatStore:
                            WHERE t.conversation_id = c.id
                        ), '[]'::jsonb) AS turns
                 FROM chat.conversations AS c
-                WHERE c.id = %s
-                """, (conversation_id,)).fetchone()
+                WHERE c.id = %s AND c.deleted_at IS NULL AND (c.session_id = %s OR (%s AND c.session_id IS NULL))
+                """, (conversation_id, *session.scope())).fetchone()
+
+    def delete_conversation(self, conversation_id: UUID, session: ChatSession) -> bool:
+        with self.connect() as connection:
+            conversation = connection.execute("""
+                SELECT deleted_at FROM chat.conversations
+                WHERE id = %s AND (session_id = %s OR (%s AND session_id IS NULL)) FOR UPDATE
+                """, (conversation_id, *session.scope())).fetchone()
+            if conversation is None:
+                return False
+            if conversation["deleted_at"] is not None:
+                return True
+
+            connection.execute("""
+                UPDATE chat.conversations SET deleted_at = statement_timestamp(), title = 'Deleted chat'
+                WHERE id = %s
+                """, (conversation_id,))
+            # Keep turn timestamps for the guest quota while removing the conversation content.
+            connection.execute("""
+                UPDATE chat.turns SET question = 'Deleted', status = 'failed', lease_until = NULL, event_sequence = 0
+                WHERE conversation_id = %s
+                """, (conversation_id,))
+            connection.execute("""
+                DELETE FROM chat.turn_events AS e USING chat.turns AS t
+                WHERE e.turn_id = t.id AND t.conversation_id = %s
+                """, (conversation_id,))
+            return True
 
     def submit_turn(
-        self, conversation_id: UUID, question: str, key: str,
+        self, conversation_id: UUID, question: str, key: str, session: ChatSession, guest_turn_limit: int,
     ) -> tuple[UUID, bool] | None:
         with self.connect() as connection:
             conversation = connection.execute("""
                 SELECT id FROM chat.conversations
-                WHERE id = %s FOR UPDATE
-                """, (conversation_id,)).fetchone()
+                WHERE id = %s AND deleted_at IS NULL AND (session_id = %s OR (%s AND session_id IS NULL)) FOR UPDATE
+                """, (conversation_id, *session.scope())).fetchone()
             if conversation is None:
                 return None
 
@@ -94,6 +152,17 @@ class ChatStore:
                 if existing["question"] != question:
                     raise IdempotencyConflict("This idempotency key already belongs to a different question.")
                 return existing["id"], False
+
+            if not session.is_owner:
+                # Serialize admissions across conversations in the same guest session.
+                connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (str(session.id),))
+                usage = connection.execute("""
+                    SELECT count(*) AS turns
+                    FROM chat.conversations AS c JOIN chat.turns AS t ON t.conversation_id = c.id
+                    WHERE c.session_id = %s AND t.created_at > statement_timestamp() - INTERVAL '24 hours'
+                    """, (session.id,)).fetchone()
+                if usage["turns"] >= guest_turn_limit:
+                    raise GuestLimitReached
 
             turn_id = uuid4()
             connection.execute("""
@@ -169,16 +238,17 @@ class ChatStore:
                 ORDER BY t.created_at DESC, t.id DESC, e.sequence DESC LIMIT 1
                 """, (kinds, turn_id)).fetchone()
 
-    def read_events(self, turn_id: UUID, after: int) -> EventBatch | None:
+    def read_events(self, turn_id: UUID, after: int, session: ChatSession) -> EventBatch | None:
         with self.connect() as connection:
             rows = connection.execute("""
                 SELECT t.status, t.event_sequence, e.sequence, e.kind, e.data
                 FROM chat.turns AS t
+                JOIN chat.conversations AS c ON c.id = t.conversation_id
                 LEFT JOIN chat.turn_events AS e ON e.turn_id = t.id AND e.sequence > %s
-                WHERE t.id = %s
+                WHERE t.id = %s AND c.deleted_at IS NULL AND (c.session_id = %s OR (%s AND c.session_id IS NULL))
                 ORDER BY e.sequence
                 LIMIT 64
-                """, (after, turn_id)).fetchall()
+                """, (after, turn_id, *session.scope())).fetchall()
         if not rows:
             return None
         return EventBatch(

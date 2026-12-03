@@ -15,15 +15,20 @@ import uvicorn
 from fastapi.testclient import TestClient
 
 from querymind.api import build_app
-from querymind.chat.store import ChatStore
+from querymind.chat.store import ChatSession, ChatStore
+from querymind.data_preview import data_preview_router
 from querymind.database import PostgresExecutor, QueryResult
 from querymind.metric_tool import MetricDefinitionTool
 from querymind.model import GroqQueryModel, QueryPlan
+from querymind.sessions import OWNER_COOKIE, SESSION_COOKIE, SESSION_SECONDS, SessionAccess
 from querymind.sql_policy import validate_sql
 from querymind.sql_semantics import DELIVERY_JOIN_HINT
 from querymind.workflow import QueryWorkflow
-from test_query_workflow import QUESTION, REFERENCE_SQL
 from test_returns_investigation import BREAKDOWN_QUESTION, CATALOG, RANK_QUESTION
+from test_query_workflow import QUESTION, REFERENCE_SQL
+
+
+OWNER_TOKEN = "test-only-owner-token-for-api-integration"
 
 
 class FixtureModel:
@@ -40,12 +45,97 @@ class FixtureModel:
 class ChatApiTests(unittest.TestCase):
     def setUp(self):
         self.store = ChatStore(os.environ["QUERYMIND_TEST_CHAT_DATABASE_URL"])
+        self.session = ChatSession(self.store.create_session(SESSION_SECONDS), False)
+        self.cookies = {SESSION_COOKIE: str(self.session.id)}
         self.model = FixtureModel()
         self.workflow = QueryWorkflow(self.model, PostgresExecutor(os.environ["QUERYMIND_TEST_DATABASE_URL"]))
 
+    def test_guest_sessions_isolate_history_streams_and_owner_access(self):
+        access = SessionAccess(self.store, owner_token=OWNER_TOKEN)
+        app = build_app(self.store, self.workflow, access=access)
+        app.include_router(data_preview_router(os.environ["QUERYMIND_TEST_DATABASE_URL"]))
+        with TestClient(app) as owner, TestClient(app) as guest:
+            self.assertEqual(guest.get("/api/chats").status_code, 401)
+            for client in (owner, guest):
+                started = client.post("/api/session", json={})
+                self.assertEqual(started.status_code, 200, started.text)
+                self.assertFalse(started.json()["is_owner"])
+                self.assertIn("HttpOnly", started.headers["set-cookie"])
+            chat = owner.post("/api/chats").json()
+            path = f"/api/chats/{chat['id']}"
+            headers = {"Idempotency-Key": "private-turn"}
+            turn = owner.post(f"{path}/turns", json={"question": QUESTION}, headers=headers).json()
+            stream = owner.get(turn["events_url"])
+            self.assertIn("event: answer_ready", stream.text)
+            self.assertEqual(stream.headers["Cache-Control"], "private, no-store")
+            self.assertEqual(guest.get("/api/chats").json(), [])
+            self.assertEqual(guest.get(path).status_code, 404)
+            self.assertEqual(guest.post(f"{path}/turns", json={"question": QUESTION}, headers=headers).status_code, 404)
+            self.assertEqual(guest.get(turn["events_url"]).status_code, 404)
+            self.assertEqual(guest.get("/api/business-definitions").status_code, 200)
+            self.assertTrue(guest.get("/api/data/orders/rows").json()["rows"])
+
+            login = owner.post("/api/session/owner", json={"token": OWNER_TOKEN})
+            self.assertTrue(login.json()["is_owner"])
+            self.assertEqual(owner.get(path).status_code, 200)
+            guest.cookies.set(OWNER_COOKIE, owner.cookies[OWNER_COOKIE])
+            self.assertFalse(guest.post("/api/session", json={}).json()["is_owner"])
+
+    def test_concurrent_guest_turns_share_quota_and_idempotent_replay_is_free(self):
+        app = build_app(self.store, self.workflow, guest_turn_limit=1)
+        headers = {"Idempotency-Key": "quota-turn"}
+        with TestClient(app, cookies=self.cookies) as client:
+            endpoints = [f"/api/chats/{client.post('/api/chats').json()['id']}/turns" for _ in range(2)]
+            with ThreadPoolExecutor(2) as pool:
+                responses = list(pool.map(
+                    lambda path: client.post(path, json={"question": QUESTION}, headers=headers), endpoints,
+                ))
+            self.assertEqual(sorted(response.status_code for response in responses), [202, 429])
+            index = next(index for index, response in enumerate(responses) if response.status_code == 202)
+            accepted, blocked = responses[index], responses[1 - index]
+            self.assertIn("Guest limit reached", blocked.json()["detail"])
+            replayed = client.post(endpoints[index], json={"question": QUESTION}, headers=headers)
+            self.assertEqual(replayed.status_code, 200, replayed.text)
+            self.assertEqual(replayed.json(), accepted.json())
+            self.assertEqual(client.get(endpoints[1 - index].removesuffix("/turns")).json()["turns"], [])
+            self.assertIn("event: answer_ready", client.get(accepted.json()["events_url"]).text)
+            self.assertEqual(self.model.calls, 1)
+
+    def test_delete_chat_removes_content_and_preserves_guest_usage(self):
+        app = build_app(self.store, self.workflow, guest_turn_limit=1)
+        with TestClient(app, cookies=self.cookies) as client, TestClient(app) as other:
+            self.assertEqual(other.post("/api/session", json={}).status_code, 200)
+            chat = client.post("/api/chats").json()
+            keep = client.post("/api/chats").json()
+            path = f"/api/chats/{chat['id']}"
+            headers = {"Idempotency-Key": "original"}
+            turn = client.post(f"{path}/turns", json={"question": QUESTION}, headers=headers).json()
+            self.assertIn("event: answer_ready", client.get(turn["events_url"]).text)
+
+            self.assertEqual(other.delete(path).status_code, 404)
+            self.assertEqual(client.get(path).status_code, 200)
+            self.assertEqual(client.delete(path).status_code, 204)
+            self.assertEqual(client.delete(path).status_code, 204)
+            self.assertEqual(client.get(path).status_code, 404)
+            self.assertEqual(client.get(turn["events_url"]).status_code, 404)
+            self.assertEqual(client.post(f"{path}/turns", json={"question": QUESTION}, headers=headers).status_code, 404)
+            self.assertEqual([row["id"] for row in client.get("/api/chats").json()], [keep["id"]])
+            blocked = client.post(f"/api/chats/{keep['id']}/turns", json={"question": QUESTION}, headers=headers)
+            self.assertEqual(blocked.status_code, 429)
+
+            with self.store.connect() as connection:
+                saved = connection.execute("""
+                    SELECT c.title, t.question FROM chat.turns AS t
+                    JOIN chat.conversations AS c ON c.id = t.conversation_id WHERE t.id = %s
+                    """, (turn["turn_id"],)).fetchone()
+                self.assertEqual(saved, {"title": "Deleted chat", "question": "Deleted"})
+                event = connection.execute("SELECT 1 FROM chat.turn_events WHERE turn_id = %s",
+                                           (turn["turn_id"],)).fetchone()
+                self.assertIsNone(event)
+
     def test_history_and_reconnect_reuse_completed_turn(self):
         headers = {"Idempotency-Key": str(uuid4())}
-        with TestClient(build_app(self.store, self.workflow)) as client:
+        with TestClient(build_app(self.store, self.workflow), cookies=self.cookies) as client:
             chat = client.post("/api/chats").json()
             chat_path = f"/api/chats/{chat['id']}"
             endpoint = f"{chat_path}/turns"
@@ -69,7 +159,7 @@ class ChatApiTests(unittest.TestCase):
             ])
             self.assertEqual(self.model.calls, 1)
 
-        with TestClient(build_app(self.store, self.workflow)) as client:
+        with TestClient(build_app(self.store, self.workflow), cookies=self.cookies) as client:
             resumed = client.get(stream_path, headers={"Last-Event-ID": "2"})
             self.assertIn("id: 3\nevent: running", resumed.text)
             self.assertIn("id: 4\nevent: answer_ready", resumed.text)
@@ -113,7 +203,7 @@ class ChatApiTests(unittest.TestCase):
             patch.object(executor, "load_catalog", wraps=executor.load_catalog) as catalog,
         ):
             workflow = QueryWorkflow(provider, executor, catalog, metric_tool=MetricDefinitionTool(provider, self.store))
-            with TestClient(build_app(self.store, workflow)) as client:
+            with TestClient(build_app(self.store, workflow), cookies=self.cookies) as client:
                 chat_id = client.post("/api/chats").json()["id"]
                 path = f"/api/chats/{chat_id}"
                 for question, terminal in ((QUESTION, "answer_ready"), ("Show that as a bar chart.", "chart_ready")):
@@ -140,7 +230,7 @@ class ChatApiTests(unittest.TestCase):
         model.plan.side_effect = [QueryPlan(sql=invalid), QueryPlan(sql=REFERENCE_SQL)]
         executor = PostgresExecutor(os.environ["QUERYMIND_TEST_DATABASE_URL"])
         workflow = QueryWorkflow(model, executor, executor.load_catalog)
-        with TestClient(build_app(self.store, workflow)) as client:
+        with TestClient(build_app(self.store, workflow), cookies=self.cookies) as client:
             chat_id = client.post("/api/chats").json()["id"]
             chat_path = f"/api/chats/{chat_id}"
             accepted = client.post(f"{chat_path}/turns", json={"question": QUESTION},
@@ -156,6 +246,9 @@ class ChatApiTests(unittest.TestCase):
             self.assertEqual(turn["events"][-1]["data"]["result"]["rows"], [
                 ["Bengaluru", "9098.00"], ["Hyderabad", "6497.00"], ["Pune", "4399.00"],
             ])
+            trace = turn["events"][-1]["data"]["trace"]
+            self.assertEqual(trace["attempt"], 2)
+            self.assertEqual(trace["sql"], validate_sql(REFERENCE_SQL))
 
     def test_trace_keeps_the_original_definition_after_a_glossary_edit(self):
         model = Mock()
@@ -165,9 +258,10 @@ class ChatApiTests(unittest.TestCase):
         fields = {"name": "Trace captures", "meaning": "Money collected.", "calculation": "Sum captured payments.",
                   "grain": "Count each payment capture once.", "reporting_date": "Capture date.",
                   "related_tables": ["payments", "orders"]}
-        app = build_app(self.store, workflow)
+        app = build_app(self.store, workflow, access=SessionAccess(self.store, owner_token=OWNER_TOKEN))
 
-        with TestClient(app) as client:
+        with TestClient(app, cookies=self.cookies) as client:
+            self.assertEqual(client.post("/api/session/owner", json={"token": OWNER_TOKEN}).status_code, 200)
             created = client.post("/api/business-definitions", json=fields)
             self.assertEqual(created.status_code, 201, created.text)
             metric_id = created.json()["id"]
@@ -216,7 +310,7 @@ class ChatApiTests(unittest.TestCase):
             self.assertEqual(response.status_code, 202)
             return client.get(response.json()["events_url"]).text
 
-        with TestClient(build_app(self.store, workflow)) as client:
+        with TestClient(build_app(self.store, workflow), cookies=self.cookies) as client:
             chat_id = client.post("/api/chats").json()["id"]
             chat_path = f"/api/chats/{chat_id}"
             for text in (question, "You decide."):
@@ -225,7 +319,7 @@ class ChatApiTests(unittest.TestCase):
                 self.assertNotIn("event: sql_generated", stream)
             model.plan.assert_not_called()
 
-        with TestClient(build_app(ChatStore(self.store.dsn), workflow)) as client:
+        with TestClient(build_app(ChatStore(self.store.dsn), workflow), cookies=self.cookies) as client:
             stream = send(client, chat_path, "Use delivered order count.")
             self.assertIn("event: answer_ready", stream)
             turn = client.get(chat_path).json()["turns"][-1]
@@ -248,7 +342,7 @@ class ChatApiTests(unittest.TestCase):
             self.assertEqual(response.status_code, 202)
             return client.get(response.json()["events_url"]).text
 
-        with TestClient(build_app(self.store, workflow)) as client:
+        with TestClient(build_app(self.store, workflow), cookies=self.cookies) as client:
             chat_id = client.post("/api/chats").json()["id"]
             path = f"/api/chats/{chat_id}"
             self.assertIn("event: answer_ready", send(client, path, RANK_QUESTION))
@@ -257,7 +351,7 @@ class ChatApiTests(unittest.TestCase):
             self.assertIn("Guwahati or Lucknow", tie)
             self.assertEqual(executor.execute.call_count, 1)
 
-        with TestClient(build_app(ChatStore(self.store.dsn), workflow)) as client:
+        with TestClient(build_app(ChatStore(self.store.dsn), workflow), cookies=self.cookies) as client:
             self.assertIn("event: answer_ready", send(client, path, "Use Lucknow."))
             data = client.get(path).json()["turns"][-1]["events"][-1]["data"]
         self.assertEqual(data["return_investigation"], {
@@ -278,7 +372,7 @@ class ChatApiTests(unittest.TestCase):
 
         model = SignallingModel()
         workflow = QueryWorkflow(model, PostgresExecutor(os.environ["QUERYMIND_TEST_DATABASE_URL"]))
-        with TestClient(build_app(self.store, workflow)) as client:
+        with TestClient(build_app(self.store, workflow), cookies=self.cookies) as client:
             chat = client.post("/api/chats").json()
             accepted = client.post(f"/api/chats/{chat['id']}/turns", json={"question": QUESTION},
                                    headers={"Idempotency-Key": str(uuid4())})
@@ -287,15 +381,15 @@ class ChatApiTests(unittest.TestCase):
         self.assertEqual(model.calls, 1)
 
     def test_expired_running_turn_becomes_failed_without_rerunning(self):
-        chat = self.store.create_conversation()
-        turn_id, _ = self.store.submit_turn(chat["id"], QUESTION, str(uuid4()))
+        chat = self.store.create_conversation(self.session)
+        turn_id, _ = self.store.submit_turn(chat["id"], QUESTION, str(uuid4()), self.session, 10)
         self.assertEqual(self.store.claim_next_turn()["id"], turn_id)
         with psycopg.connect(self.store.dsn) as connection:
             connection.execute("""
                 UPDATE chat.turns SET lease_until = clock_timestamp() - INTERVAL '1 second' WHERE id = %s
                 """, (turn_id,))
         self.assertIsNone(self.store.claim_next_turn())
-        batch = self.store.read_events(turn_id, 0)
+        batch = self.store.read_events(turn_id, 0, self.session)
         self.assertEqual(batch.status, "failed")
         self.assertEqual([event["kind"] for event in batch.events], ["error"])
 
@@ -326,25 +420,26 @@ class ChatApiTests(unittest.TestCase):
             thread = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
             thread.start()
             try:
+                cookie = {"Cookie": f"{SESSION_COOKIE}={self.session.id}"}
                 with closing(HTTPConnection("127.0.0.1", port, timeout=8)) as client:
-                    client.request("POST", "/api/chats")
+                    client.request("POST", "/api/chats", headers=cookie)
                     chat = json.loads(client.getresponse().read())
                     path = f"/api/chats/{chat['id']}"
                     body = json.dumps({"question": QUESTION})
-                    headers = {"Content-Type": "application/json", "Idempotency-Key": str(uuid4())}
+                    headers = {**cookie, "Content-Type": "application/json", "Idempotency-Key": str(uuid4())}
                     client.request("POST", f"{path}/turns", body=body, headers=headers)
                     response = client.getresponse()
                     self.assertEqual(response.status, 202)
                     turn = json.loads(response.read())
 
                     with closing(HTTPConnection("127.0.0.1", port, timeout=8)) as stream:
-                        stream.request("GET", turn["events_url"])
+                        stream.request("GET", turn["events_url"], headers=cookie)
                         with closing(stream.getresponse()) as response:
                             self.assertEqual(response.readline(), b"id: 1\n")
                             self.assertEqual(response.readline(), b"event: sql_generated\n")
                             self.assertTrue(executing.wait(timeout=5))
 
-                    client.request("GET", path)
+                    client.request("GET", path, headers=cookie)
                     snapshot = json.loads(client.getresponse().read())
                     self.assertEqual(snapshot["turns"][0]["status"], "running")
                     client.request("POST", f"{path}/turns", body=body, headers=headers)
@@ -353,11 +448,16 @@ class ChatApiTests(unittest.TestCase):
                     self.assertEqual(json.loads(duplicate.read()), turn)
 
                     release_query.set()
-                    client.request("GET", turn["events_url"], headers={"Last-Event-ID": "1"})
+                    client.request("GET", turn["events_url"], headers={**cookie, "Last-Event-ID": "1"})
                     replay = client.getresponse().read()
                     self.assertTrue(replay.startswith(b"id: 2\nevent: validating\n"))
                     self.assertIn(b"id: 4\nevent: answer_ready\n", replay)
 
+                    client.request("POST", f"{path}/turns", body=json.dumps({"question": "Show that as a bar chart"}),
+                                   headers={**headers, "Idempotency-Key": str(uuid4())})
+                    chart = json.loads(client.getresponse().read())
+                    client.request("GET", chart["events_url"], headers=cookie)
+                    self.assertIn(b"event: chart_ready\n", client.getresponse().read())
                     self.assertEqual(executor.calls, 1)
                     self.assertEqual(self.model.calls, 1)
             finally:

@@ -1,4 +1,5 @@
 import { request } from "../lib/api"
+import { ensureSession } from "../lib/session"
 import type { BusinessDefinition } from "../schema/definitionsApi"
 
 export type Scalar = string | number | boolean | null
@@ -44,10 +45,20 @@ export type Turn = { id: string; question: string; status: TurnStatus; events: T
 export type Chat = { id: string; title: string; created_at: string; updated_at: string }
 export type Conversation = Chat & { turns: Turn[] }
 
-export const listChats = (signal?: AbortSignal) => request<Chat[]>("/api/chats", { signal })
-export const createChat = () => request<Chat>("/api/chats", { method: "POST" })
-export const getChat = (chatId: string, signal?: AbortSignal) =>
-  request<Conversation>(`/api/chats/${chatId}`, { signal })
+export const listChats = async (signal?: AbortSignal) => {
+  await ensureSession()
+  return request<Chat[]>("/api/chats", { signal })
+}
+export const createChat = async () => {
+  await ensureSession()
+  return request<Chat>("/api/chats", { method: "POST" })
+}
+export const getChat = async (chatId: string, signal?: AbortSignal) => {
+  await ensureSession()
+  return request<Conversation>(`/api/chats/${chatId}`, { signal })
+}
+export const deleteChat = (chatId: string) =>
+  request<void>(`/api/chats/${chatId}`, { method: "DELETE" })
 export const submitTurn = (chatId: string, question: string, key: string) =>
   request<{ turn_id: string }>(`/api/chats/${chatId}/turns`, {
     method: "POST",

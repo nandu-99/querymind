@@ -11,6 +11,7 @@ from querymind.chat.store import ChatStore
 from querymind.database import QueryExecutionError
 from querymind.metric_tool import MetricDefinitionTool
 from querymind.model import ModelError
+from querymind.sessions import SessionAccess
 
 PATH = "/api/business-definitions"
 
@@ -52,7 +53,10 @@ class BusinessDefinitionTests(unittest.TestCase):
         dsn = os.environ["QUERYMIND_TEST_CHAT_DATABASE_URL"]
         app = FastAPI()
         store = ChatStore(dsn)
-        app.include_router(business_definitions_router(store))
+        token = "test-only-owner-token-for-glossary"
+        access = SessionAccess(store, owner_token=token)
+        app.include_router(access.router())
+        app.include_router(business_definitions_router(store, access))
         fields = {
             "name": "Wallet captures", "meaning": "Money collected through wallets.",
             "calculation": "Sum captured wallet payments.", "grain": "Count one row per payment capture.",
@@ -63,6 +67,12 @@ class BusinessDefinitionTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200, response.text)
             self.assertTrue({"captured_payments", "split_shipment_orders", "on_time_delivery_rate", "net_collected_payments"}
                             <= {definition["id"] for definition in response.json()})
+            self.assertEqual(client.post(PATH, json=fields).status_code, 403)
+            self.assertEqual(client.post("/api/session", json={}).status_code, 200)
+            self.assertEqual(client.post(PATH, json=fields).status_code, 403)
+            self.assertEqual(client.put(f"{PATH}/captured_payments", json={**fields, "version": 1}).status_code, 403)
+            self.assertEqual(client.post("/api/session/owner", json={"token": "wrong"}).status_code, 403)
+            self.assertTrue(client.post("/api/session/owner", json={"token": token}).json()["is_owner"])
             response = client.post(PATH, json=fields)
             self.assertEqual(response.status_code, 201, response.text)
             created = response.json()
@@ -89,7 +99,7 @@ class BusinessDefinitionTests(unittest.TestCase):
             self.assertEqual(updated_definition.reporting_date, "Capture date in Asia/Kolkata")
 
         reloaded = FastAPI()
-        reloaded.include_router(business_definitions_router(store))
+        reloaded.include_router(business_definitions_router(store, access))
         with TestClient(reloaded) as client:
             saved = next(definition for definition in client.get(PATH).json() if definition["id"] == created["id"])
             self.assertEqual(saved["name"], "Wallet collections")

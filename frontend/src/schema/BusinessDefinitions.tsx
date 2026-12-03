@@ -1,7 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog"
 import { IconPencil, IconPlus, IconSearch, IconX } from "@tabler/icons-react"
-import { useEffect, useRef, useState, type ChangeEvent } from "react"
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react"
 import { Link, useSearchParams } from "react-router-dom"
+import { ensureSession, signInAsOwner } from "../lib/session"
 import { listDefinitions, saveDefinition, type BusinessDefinition, type DefinitionFields } from "./definitionsApi"
 
 const fields = [
@@ -24,10 +25,14 @@ export function BusinessDefinitions({ availableTables }: { availableTables: stri
   const [loadError, setLoadError] = useState("")
   const [attempt, setAttempt] = useState(0)
   const [editor, setEditor] = useState<{ definition?: BusinessDefinition }>()
+  const [access, setAccess] = useState({ is_owner: false, owner_access_enabled: false })
   const opener = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
+    ensureSession().then((session) => {
+      if (!controller.signal.aborted) setAccess(session)
+    }).catch(() => {})
     listDefinitions(controller.signal).then((data) => {
       if (!controller.signal.aborted) setDefinitions(data)
     }).catch((cause: unknown) => {
@@ -64,12 +69,15 @@ export function BusinessDefinitions({ availableTables }: { availableTables: stri
             onChange={(event) => setSearch(event.currentTarget.value)}
             className="w-full min-w-0 py-2 text-sm focus:outline-none" />
         </label>
-        <button className={primary} disabled={!definitions} onClick={(event) => {
+        {access.is_owner ? <button className={primary} disabled={!definitions} onClick={(event) => {
           opener.current = event.currentTarget
           setEditor({})
         }}>
           <IconPlus size={17} /> Add definition
-        </button>
+        </button> : <div className="flex items-center gap-3">
+          <span className="text-xs text-muted">Read only</span>
+          {access.owner_access_enabled && <OwnerAccess onSignIn={setAccess} />}
+        </div>}
       </div>
 
       {!definitions && !loadError && <p role="status" className="text-sm text-muted">Loading definitions…</p>}
@@ -101,12 +109,12 @@ export function BusinessDefinitions({ availableTables }: { availableTables: stri
           <article className="min-w-0">
             <header className="flex flex-wrap items-center justify-between gap-3 border-b border-edge px-4 py-3 sm:px-5">
               <h2 className="text-lg font-semibold wrap-anywhere">{selected.name}</h2>
-              <button className={button} onClick={(event) => {
+              {access.is_owner && <button className={button} onClick={(event) => {
                 opener.current = event.currentTarget
                 setEditor({ definition: selected })
               }}>
                 <IconPencil size={16} /> Edit definition
-              </button>
+              </button>}
             </header>
             <dl className="divide-y divide-edge px-4 sm:px-5">
               {fields.slice(1).map(({ key, label }) => (
@@ -132,6 +140,52 @@ export function BusinessDefinitions({ availableTables }: { availableTables: stri
       {editor && <DefinitionEditor existing={editor.definition} availableTables={availableTables}
         onClose={() => setEditor(undefined)} onSaved={saved} restoreFocus={() => opener.current?.focus()} />}
     </section>
+  )
+}
+
+function OwnerAccess({ onSignIn }: { onSignIn: (session: Awaited<ReturnType<typeof signInAsOwner>>) => void }) {
+  const [token, setToken] = useState("")
+  const [error, setError] = useState("")
+  const [pending, setPending] = useState(false)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setPending(true)
+    setError("")
+    try {
+      onSignIn(await signInAsOwner(token))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not sign in.")
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <Dialog.Root onOpenChange={(open) => {
+      if (!open) { setToken(""); setError("") }
+    }}>
+      <Dialog.Trigger className={button}>Owner access</Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-30 bg-black/30" />
+        <Dialog.Content className="fixed inset-x-3 top-1/2 z-40 mx-auto max-w-sm -translate-y-1/2 rounded-xl border border-edge bg-white p-5 shadow-xl">
+          <Dialog.Title className="font-semibold">Owner access</Dialog.Title>
+          <Dialog.Description className="mt-1 text-sm text-muted">Enter the owner token to edit business definitions.</Dialog.Description>
+          <form onSubmit={submit} className="mt-4 space-y-3">
+            <label className="block space-y-1 text-xs font-medium">
+              Owner token
+              <input type="password" autoComplete="off" required maxLength={512} disabled={pending} className={control}
+                value={token} onChange={(event) => setToken(event.currentTarget.value)} />
+            </label>
+            {error && <p role="alert" className="text-sm text-error">{error}</p>}
+            <div className="flex justify-end gap-2">
+              <Dialog.Close className={button} disabled={pending}>Cancel</Dialog.Close>
+              <button className={primary} disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
+            </div>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }
 

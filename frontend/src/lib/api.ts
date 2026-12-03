@@ -5,5 +5,5 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const detail = typeof body?.detail === "string" ? body.detail : null
     throw new Error(detail ?? `QueryMind could not complete the request (${response.status}).`)
   }
-  return response.json()
+  return response.status === 204 ? undefined as T : response.json()
 }

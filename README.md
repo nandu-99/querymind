@@ -10,12 +10,14 @@ The generator models repeat shoppers, multiple delivery addresses, failed paymen
 
 ## Run the chat app
 
-Apply the chat and business definition migrations once to your local chat database. You can use the fixture database created below. If migration 003 is already installed, apply only migration 005.
+Apply the chat migrations once to your local chat database. You can use the fixture database created below. If migrations 003 and 005 are already installed, apply only 006 and 007.
 
 ```sh
 psql -X -d querymind_fixture -v ON_ERROR_STOP=1 --single-transaction \
   -f backend/db/migrations/003_chat.sql \
-  -f backend/db/migrations/005_business_definitions.sql
+  -f backend/db/migrations/005_business_definitions.sql \
+  -f backend/db/migrations/006_sessions.sql \
+  -f backend/db/migrations/007_delete_chats.sql
 ```
 
 Set `QUERYMIND_CHAT_DATABASE_URL` in `backend/.env` to the `querymind_chat` role's connection string. For a password-based connection, set the role password in psql with `\password querymind_chat`. Keep the analytics connection on the separate `querymind_reader` role.
@@ -34,15 +36,21 @@ npm ci
 npm run dev -- --host 127.0.0.1
 ```
 
-Open [localhost:5173](http://localhost:5173) and choose the Electronics question. The chat shows the generated SQL, progress, and the result table. Refresh or reopen the chat from the sidebar to see its saved turns. For this milestone, keep the app on loopback because chat history and glossary editing are available to anyone who can reach the local API.
+Open [localhost:5173](http://localhost:5173) and choose the Electronics question. The chat shows the generated SQL, progress, and the result table. Refresh or reopen the chat from the sidebar to see its saved turns.
 
 The API stores each turn before returning its SSE URL. A worker claims the turn in PostgreSQL and persists events in order. Disconnecting the browser leaves the worker running. Reconnecting with an event ID replays missed progress, and retries with the same idempotency key reuse the original turn.
+
+## Guest sessions and owner access
+
+Chat history and SSE are scoped to the browser session. The sidebar lets you delete your own chats. Deleted turns still count toward the guest limit. Guests can submit up to 10 turns per rolling 24 hours by default. Set `QUERYMIND_GUEST_TURN_LIMIT` to change it. Retrying the same submission reuses its existing turn.
+
+Guests can browse the business definitions. To add or edit them, generate a private token with `openssl rand -hex 32`, save it as `QUERYMIND_OWNER_TOKEN` in `backend/.env`, and restart the API. Then open **Data → Business definitions → Owner access** and enter the token. Existing answers keep their saved definition versions.
 
 ## Inspect the data and calculations
 
 Open **Data → Schema** to inspect table relationships. In **Data preview**, sort or filter live rows and check both the table's exact total row count and the number matching the filter. For example, filter `payments.order_id` to `1` in the small fixture to see two captured payments totaling ₹2,000.
 
-Use **Business definitions** to read or edit metric formulas, reporting dates, and related tables. Migration 005 seeds four definitions. In chat, ask **“Using Captured payments, how much did customers pay for whole orders containing Electronics, by delivery city?”** Groq can look up that definition before planning the SQL.
+Use **Business definitions** to inspect metric formulas, reporting dates, and related tables. Migration 005 seeds four definitions. In chat, ask **“Using Captured payments, how much did customers pay for whole orders containing Electronics, by delivery city?”** Groq can look up that definition before planning the SQL.
 
 On a completed answer, open **How this was calculated** to see the executed SQL, source tables, filters, and metric version. Saved answers retain their original definition when the glossary is edited.
 
@@ -89,4 +97,4 @@ From `backend/`, install the Python dependencies with `uv sync --locked` and run
 
 Set `QUERYMIND_TEST_DATABASE_URL` to the fixture's reader connection to include the PostgreSQL query tests. The tests exercise the workflow with model doubles and use zero Groq quota.
 
-To include the chat API and SSE integration tests, also set `QUERYMIND_TEST_CHAT_DATABASE_URL` to the fixture's chat connection after applying migrations 003 and 005.
+To include the chat API and SSE integration tests, also set `QUERYMIND_TEST_CHAT_DATABASE_URL` to the fixture's chat connection after applying the chat migrations above.

@@ -4,11 +4,12 @@ from typing import Annotated
 from uuid import uuid4
 
 import psycopg
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from .catalog import TABLES
 from .chat.store import ChatStore
+from .sessions import SessionAccess
 
 COLUMNS = "id, name, meaning, calculation, grain, reporting_date, related_tables, version"
 METRIC_ID_PATTERN = r"^[a-z0-9_]{1,80}$"
@@ -60,8 +61,9 @@ def get_business_definition(store: ChatStore, definition_id: str) -> BusinessDef
     return BusinessDefinition.model_validate(row) if row is not None else None
 
 
-def business_definitions_router(store: ChatStore) -> APIRouter:
+def business_definitions_router(store: ChatStore, access: SessionAccess) -> APIRouter:
     router = APIRouter(prefix="/api/business-definitions")
+    owner_required = [Depends(access.require_owner)]
 
     @router.get("")
     def list_definitions() -> list[BusinessDefinition]:
@@ -70,7 +72,7 @@ def business_definitions_router(store: ChatStore) -> APIRouter:
         except psycopg.Error as error:
             raise glossary_error(error) from error
 
-    @router.post("", status_code=201)
+    @router.post("", status_code=201, dependencies=owner_required)
     def create_definition(definition: DefinitionInput) -> BusinessDefinition:
         slug = unicodedata.normalize("NFKD", definition.name).encode("ascii", "ignore").decode().lower()
         slug = re.sub(r"[^a-z0-9]+", "_", slug).strip("_")[:45].rstrip("_")
@@ -86,7 +88,7 @@ def business_definitions_router(store: ChatStore) -> APIRouter:
         except psycopg.Error as error:
             raise glossary_error(error) from error
 
-    @router.put("/{definition_id}")
+    @router.put("/{definition_id}", dependencies=owner_required)
     def update_definition(
         definition_id: Annotated[str, Path(pattern=METRIC_ID_PATTERN)], definition: DefinitionEdit,
     ) -> BusinessDefinition:
