@@ -4,7 +4,7 @@ QueryMind is a conversational analytics app for a synthetic Indian e-commerce ma
 
 ## Demo
 
-Connect the analytics database to snapshot `1729` and open [QueryMind locally](http://localhost:5173).
+Open the [landing page](http://localhost:5173/) to explore the interactive sample. For this live walkthrough, connect the analytics database to snapshot `1729` and choose **Open workspace**.
 
 1. Ask **“Which delivery city had the highest order return rate for March 2026?”** The result is **Guwahati at 14.40%**.
 2. Ask **“Which product categories contributed the most returned units there?”** QueryMind carries the city and date range into the follow-up. **Apparel leads with 6 returned units**.
@@ -62,7 +62,7 @@ npm ci
 npm run dev -- --host 127.0.0.1
 ```
 
-Open [localhost:5173](http://localhost:5173) and choose the Electronics question. The chat shows the generated SQL, progress, and the result table. Refresh or reopen the chat from the sidebar to see its saved turns.
+Open the [landing page](http://localhost:5173/) and choose **Open workspace**, or go directly to [chat](http://localhost:5173/chat). Choose the Electronics question. The chat shows the generated SQL, progress, and the result table. Refresh or reopen the chat from the sidebar to see its saved turns.
 
 The API stores each turn before returning its SSE URL. A worker claims the turn in PostgreSQL and persists events in order. Disconnecting the browser leaves the worker running. Reconnecting with an event ID replays missed progress, and retries with the same idempotency key reuse the original turn.
 

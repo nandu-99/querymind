@@ -31,19 +31,23 @@ export default function DataPage() {
   const preview = view === "preview"
   const definitions = view === "definitions"
   const tableSearch = table || selected ? `?${new URLSearchParams({ table: table?.name ?? selected ?? "" })}` : ""
-  const tabStyle = "border-b-2 px-3 pb-2.5 pt-1 text-sm font-medium text-muted hover:text-ink " +
-    "aria-[current=page]:border-pine aria-[current=page]:text-ink"
+  const tabStyle = "-mb-px border-b-2 border-transparent py-2.5 text-[13px] font-medium text-muted hover:text-ink sm:text-sm " +
+    "aria-[current=page]:border-accent aria-[current=page]:text-ink"
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-[92rem] px-4 py-7 sm:px-7 sm:py-9">
-        <h1 className="text-[clamp(1.8rem,5vw,2.25rem)] leading-tight font-semibold tracking-[-0.04em]">Data</h1>
-        <nav aria-label="Data workspace" className="mt-5 mb-5 flex gap-1 border-b border-edge">
-          <Link className={`${tabStyle} border-transparent`} to={{ pathname: "/data", search: tableSearch }}
+    <main className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+      <div className="mx-auto w-full max-w-[1180px] px-4 pt-5 pb-10 sm:px-7 sm:pt-8 xl:px-10 xl:pt-10">
+        <div className="relative isolate overflow-hidden rounded-2xl border border-white/80 bg-panel px-5 py-6 sm:rounded-3xl sm:px-8 sm:py-8">
+          <div aria-hidden="true" className="workspace-data-light pointer-events-none absolute inset-0 -z-10" />
+          <h1 className="text-[clamp(34px,4vw,55px)] leading-[1.04] font-[500] tracking-[-.057em]">Browse data</h1>
+          <p className="mt-3 max-w-[48ch] text-sm leading-relaxed text-muted sm:text-base">Explore the sample marketplace tables and see what the numbers in your answers mean.</p>
+        </div>
+        <nav aria-label="Data workspace" className="mt-6 mb-5 flex flex-wrap gap-x-4 border-b border-edge sm:mt-8 sm:gap-x-7">
+          <Link className={tabStyle} to={{ pathname: "/data", search: tableSearch }}
             aria-current={view ? undefined : "page"}>Schema</Link>
-          <Link className={`${tabStyle} border-transparent`} to={{ pathname: "/data/preview", search: tableSearch }}
+          <Link className={tabStyle} to={{ pathname: "/data/preview", search: tableSearch }}
             aria-current={preview ? "page" : undefined}>Data preview</Link>
-          <Link className={`${tabStyle} border-transparent`} to={{ pathname: "/data/definitions", search: tableSearch }}
+          <Link className={tabStyle} to={{ pathname: "/data/definitions", search: tableSearch }}
             aria-current={definitions ? "page" : undefined}>Business definitions</Link>
         </nav>
         {definitions && <BusinessDefinitions availableTables={schema?.tables.map((entry) => entry.name) ?? []} />}

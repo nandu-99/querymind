@@ -14,9 +14,9 @@ const fields = [
 ] as const
 
 const blank: DefinitionFields = { name: "", meaning: "", calculation: "", grain: "", reporting_date: "", related_tables: [] }
-const control = "w-full rounded-md border border-edge bg-white px-2.5 py-2 text-sm text-ink focus-visible:outline-pine"
+const control = "w-full rounded-md border border-edge bg-white px-2.5 py-2 text-sm text-ink focus-visible:outline-accent"
 const button = "inline-flex items-center gap-1.5 rounded-md border border-edge bg-white px-3 py-2 text-sm font-medium hover:bg-selected"
-const primary = "inline-flex items-center justify-center gap-1.5 rounded-md bg-pine px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+const primary = "inline-flex items-center justify-center gap-1.5 rounded-md bg-accent px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
 
 export function BusinessDefinitions({ availableTables }: { availableTables: string[] }) {
   const [params, setParams] = useSearchParams()
@@ -63,7 +63,7 @@ export function BusinessDefinitions({ availableTables }: { availableTables: stri
   return (
     <section aria-label="Business definitions">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <label className="flex w-full max-w-80 items-center gap-2 rounded-md border border-edge bg-white px-2.5 focus-within:border-pine">
+        <label className="flex w-full max-w-80 items-center gap-2 rounded-md border border-edge bg-white px-2.5 focus-within:border-accent">
           <IconSearch size={16} className="shrink-0 text-muted" />
           <input type="search" aria-label="Search definitions" placeholder="Search definitions…" value={search}
             onChange={(event) => setSearch(event.currentTarget.value)}
@@ -99,7 +99,7 @@ export function BusinessDefinitions({ availableTables }: { availableTables: stri
               {visible.map((definition) => (
                 <li key={definition.id}>
                   <button aria-pressed={definition.id === selected.id} onClick={() => select(definition.id)}
-                    className="w-full rounded-md px-2.5 py-2 text-left text-sm text-muted hover:bg-selected aria-pressed:bg-selected aria-pressed:font-medium aria-pressed:text-ink">
+                    className="w-full rounded-md px-2.5 py-2 text-left text-sm text-muted hover:bg-selected aria-pressed:bg-accent-soft aria-pressed:font-medium aria-pressed:text-accent">
                     {definition.name}
                   </button>
                 </li>
@@ -128,7 +128,7 @@ export function BusinessDefinitions({ availableTables }: { availableTables: stri
                 <dd className="mt-2 flex flex-wrap gap-2">
                   {selected.related_tables.map((table) => availableTables.includes(table)
                     ? <Link key={table} to={{ pathname: "/data/preview", search: `?${new URLSearchParams({ table })}` }}
-                      className="rounded-md border border-edge px-2 py-1 font-mono text-xs text-pine hover:bg-selected">{table}</Link>
+                      className="rounded-md border border-edge px-2 py-1 font-mono text-xs text-accent hover:bg-selected">{table}</Link>
                     : <span key={table} title="This table is unavailable in the connected schema"
                       className="rounded-md border border-edge px-2 py-1 font-mono text-xs text-muted">{table}</span>)}
                 </dd>
@@ -263,7 +263,7 @@ function DefinitionEditor({ existing, availableTables, onClose, onSaved, restore
                 <div className="flex flex-wrap gap-2">
                   {tableOptions.map((table) => <label key={table} className="flex items-center gap-1.5 rounded-md border border-edge px-2 py-1.5 font-mono text-xs">
                     <input type="checkbox" checked={draft.related_tables.includes(table)} onChange={() => toggle(table)}
-                      className="accent-pine" />{table}
+                      className="accent-accent" />{table}
                   </label>)}
                 </div>
                 {tableOptions.length === 0 && <p className="text-sm text-muted">No marketplace tables are available.</p>}

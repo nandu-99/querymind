@@ -1,8 +1,9 @@
 import * as Dialog from "@radix-ui/react-dialog"
-import { IconDatabase, IconMenu2, IconPlus, IconTrash, IconX } from "@tabler/icons-react"
+import { IconArrowUpRight, IconDatabase, IconMenu2, IconMessage, IconPlus, IconTrash, IconX } from "@tabler/icons-react"
 import { useCallback, useEffect, useRef, useState, type Ref } from "react"
 import { Link, NavLink, Outlet, useMatch, useNavigate } from "react-router-dom"
 import { type Chat, deleteChat, listChats } from "../chat/api"
+import { Brand } from "./Brand"
 
 export function WorkspaceLayout() {
   const navigate = useNavigate()
@@ -63,12 +64,12 @@ export function WorkspaceLayout() {
   const history = { chats, chatId, historyError, onRetry: refreshHistory, onDelete: confirmDelete }
 
   return (
-    <div className="grid h-dvh grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-clip md:grid-cols-[15rem_minmax(0,1fr)]">
+    <div className="workspace-shell grid h-dvh grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-clip bg-paper md:grid-cols-[222px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]">
       <aside className="hidden min-h-0 border-r border-edge bg-panel md:block">
         <Sidebar {...history} newChatLink={newChatLink} />
       </aside>
       <div className="flex min-h-0 min-w-0 flex-col">
-        <header className="flex h-13 shrink-0 items-center gap-3 border-b border-edge px-4 md:h-14 md:px-7">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-edge bg-paper/95 px-4 sm:px-6">
           <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
             <Dialog.Trigger asChild>
               <button aria-label="Open chat history" className="grid size-9 place-items-center rounded-lg hover:bg-selected md:hidden">
@@ -77,7 +78,7 @@ export function WorkspaceLayout() {
             </Dialog.Trigger>
             <Dialog.Portal>
               <Dialog.Overlay className="fixed inset-0 z-20 bg-black/25 md:hidden" />
-              <Dialog.Content className="fixed inset-y-0 left-0 z-30 w-[min(80vw,18rem)] border-r border-edge bg-panel md:hidden">
+              <Dialog.Content className="fixed inset-y-0 left-0 z-30 w-[min(83vw,285px)] border-r border-edge bg-panel shadow-xl md:hidden">
                 <Dialog.Title className="sr-only">Chat history</Dialog.Title>
                 <Dialog.Description className="sr-only">Open an existing chat or start a new one.</Dialog.Description>
                 <Dialog.Close asChild>
@@ -89,10 +90,10 @@ export function WorkspaceLayout() {
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>
-          <p className="min-w-0 flex-1 truncate text-sm font-medium">
-            {isData ? "Data" : chats.find((chat) => chat.id === chatId)?.title ?? (chatId ? "Conversation" : "New chat")}
+          <p className="min-w-0 flex-1 truncate text-sm font-semibold">
+            {isData ? "Browse data" : chats.find((chat) => chat.id === chatId)?.title ?? (chatId ? "Conversation" : "New chat")}
           </p>
-          <span className="shrink-0 text-xs text-muted">Marketplace demo</span>
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted"><span className="size-1.5 rounded-full bg-accent" aria-hidden="true" /> Marketplace sample</span>
         </header>
         <Outlet context={refreshHistory} />
       </div>
@@ -140,41 +141,39 @@ type SidebarProps = {
 
 function Sidebar({ chats, chatId, historyError, onRetry, onDelete, onNavigate, newChatLink }: SidebarProps) {
   return (
-    <div className="flex h-full flex-col px-4 pt-5 pb-4">
-      <Link to="/chat" onClick={onNavigate} className="mb-7 w-fit rounded px-2 text-[22px] font-semibold tracking-tight">
-        QueryMind
-      </Link>
+    <div className="flex h-full min-h-0 flex-col px-4 pt-5 pb-4">
+      <div className="mb-8 ml-1"><Brand /></div>
       <Link
         ref={newChatLink}
         to="/chat"
         onClick={onNavigate}
-        className="mb-2 flex h-9 items-center gap-2.5 rounded-[8px] border border-edge bg-white px-2.5 text-[13px] font-medium hover:bg-selected"
+        className="brand-action mb-1.5 flex h-10 items-center gap-2.5 rounded-[10px] px-3 text-sm font-medium"
       >
         <IconPlus size={17} stroke={1.5} /> New chat
       </Link>
       <NavLink
         to="/data"
         onClick={onNavigate}
-        className="mb-6 flex h-9 items-center gap-2.5 rounded-[8px] px-2.5 text-[13px] text-muted hover:bg-selected hover:text-ink aria-[current=page]:bg-selected aria-[current=page]:font-medium aria-[current=page]:text-ink"
+        className="mb-7 flex h-10 items-center gap-2.5 rounded-[9px] px-3 text-sm text-muted hover:bg-white hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent"
       >
-        <IconDatabase size={17} stroke={1.5} /> Data
+        <IconDatabase size={17} stroke={1.5} aria-hidden="true" /> Browse data
       </NavLink>
       <nav aria-label="Recent chats" className="min-h-0 flex-1 overflow-y-auto">
-        <p className="mb-2 px-2 text-xs font-medium text-muted">Recent chats</p>
+        <h2 className="mb-2 px-2.5 text-xs font-semibold text-muted">Recent chats</h2>
         {historyError && (
           <button onClick={() => onRetry()} className="px-2 text-left text-[13px] text-error underline">Retry loading history</button>
         )}
         {!historyError && chats.length === 0 && <p className="px-2 text-[13px] text-muted">No chats yet</p>}
         {chats.map((chat) => (
-          <div key={chat.id} className="group mb-0.5 flex min-w-0 items-center rounded-[7px] hover:bg-selected has-[[aria-current=page]]:bg-selected">
+          <div key={chat.id} className="group mb-0.5 flex min-w-0 items-center rounded-lg hover:bg-accent-soft/75 has-[[aria-current=page]]:bg-white has-[[aria-current=page]]:shadow-sm">
             <Link
               to={`/chat/${chat.id}`}
               onClick={onNavigate}
               title={chat.title}
               aria-current={chat.id === chatId ? "page" : undefined}
-              className="min-w-0 flex-1 truncate rounded-[7px] px-2 py-2 text-[13px] aria-[current=page]:font-medium"
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] text-muted aria-[current=page]:font-semibold aria-[current=page]:text-ink"
             >
-              {chat.title}
+              <IconMessage size={14} className="shrink-0 text-accent" aria-hidden="true" /><span className="truncate">{chat.title}</span>
             </Link>
             <button
               type="button"
@@ -187,6 +186,11 @@ function Sidebar({ chats, chatId, historyError, onRetry, onDelete, onNavigate, n
           </div>
         ))}
       </nav>
+      <div className="mt-3 border-t border-edge pt-3">
+        <Link to="/" onClick={onNavigate} className="inline-flex items-center gap-2 rounded-sm px-2.5 py-1.5 text-sm text-muted hover:text-ink">
+          About QueryMind <IconArrowUpRight size={14} aria-hidden="true" />
+        </Link>
+      </div>
     </div>
   )
 }

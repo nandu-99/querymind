@@ -16,7 +16,7 @@ export function SchemaBrowser({ schema, table, onSelect }: {
     key.source_table === table.name || key.target_table === table.name)
 
   return (
-    <div className="grid min-w-0 overflow-hidden rounded-xl border border-edge bg-white xl:grid-cols-[11rem_minmax(0,1fr)_19rem]">
+    <div className="grid min-w-0 overflow-hidden rounded-2xl border border-edge bg-white xl:grid-cols-[11rem_minmax(0,1fr)_19rem]">
       <nav aria-label="Marketplace tables" className="min-w-0 border-b border-edge p-3 xl:border-r xl:border-b-0">
         <div className="mb-3 flex items-baseline justify-between gap-2 px-1">
           <h2 className="text-sm font-medium">Tables</h2>
@@ -40,7 +40,7 @@ export function SchemaBrowser({ schema, table, onSelect }: {
                 type="button"
                 aria-pressed={entry.name === table.name}
                 onClick={() => onSelect(entry.name)}
-                className="w-full rounded-md px-2 py-2 text-left font-mono text-[12px] text-muted hover:bg-panel aria-pressed:bg-selected aria-pressed:text-ink"
+                className="w-full rounded-md px-2 py-2 text-left font-mono text-[12px] text-muted hover:bg-panel aria-pressed:bg-accent-soft aria-pressed:text-accent"
               >
                 {entry.name}
               </button>
@@ -93,7 +93,7 @@ function TableDetails({ table, schema, relationships, onSelect }: {
                 <tr key={column.name}>
                   <td className="py-2 pr-2 wrap-anywhere" title={column.nullable ? "Nullable" : "Required"}>{column.name}</td>
                   <td className="py-2 pr-2 whitespace-normal text-muted">{column.data_type}</td>
-                  <td className="py-2 text-right text-pine">{keys || "—"}</td>
+                  <td className="py-2 text-right text-accent">{keys || "—"}</td>
                 </tr>
               )
             })}
@@ -114,7 +114,7 @@ function TableDetails({ table, schema, relationships, onSelect }: {
                 const related = key.source_table === table.name ? key.target_table : key.source_table
                 return (
                   <li key={`${key.source_table}.${key.name}`} className="py-2">
-                    <button onClick={() => onSelect(related)} className="rounded font-mono text-xs text-pine hover:underline">
+                    <button onClick={() => onSelect(related)} className="rounded font-mono text-xs text-accent hover:underline">
                       {related}
                     </button>
                     {key.columns.length > 1 && <span className="ml-2 text-[11px] text-muted">Composite key</span>}

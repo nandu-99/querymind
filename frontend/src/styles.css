@@ -1,22 +1,36 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Geist";
+  src: url("./assets/geist-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @theme {
-  --color-paper: #fbfbfa;
-  --color-panel: #f7f7f5;
-  --color-selected: #efefec;
-  --color-edge: #e6e6e3;
-  --color-ink: #18181b;
-  --color-muted: #5b5b63;
-  --color-action: #262628;
-  --color-pine: #386657;
+  --color-paper: #fdfcfb;
+  --color-panel: #f6f5f2;
+  --color-selected: #efede8;
+  --color-edge: #e9e5df;
+  --color-ink: #20211f;
+  --color-muted: #514d46;
+  --color-subtle: #6b645b;
+  --color-accent: #684aa5;
+  --color-accent-soft: #ede6f6;
+  --color-success: #3e7158;
   --color-error: #8d2929;
-  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --color-demo-paper: #fbfbfa;
+  --color-demo-panel: #f7f7f5;
+  --color-demo-selected: #efefec;
+  --color-demo-edge: #e6e6e3;
+  --color-demo-ink: #18181b;
+  --color-demo-muted: #5b5b63;
+  --font-sans: "Geist", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", monospace;
 }
 
 @layer base {
-  html,
-  body {
+  html:has(.workspace-shell) {
     @apply overflow-hidden overscroll-none;
   }
 
@@ -25,10 +39,198 @@
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-pine;
+    @apply outline-2 outline-offset-2 outline-accent;
   }
 
   ::selection {
-    background: #dbe7df;
+    background: var(--color-accent-soft);
+  }
+
+  button:enabled {
+    @apply cursor-pointer;
+  }
+}
+
+@utility brand-action {
+  background: linear-gradient(#383734, #21211f);
+  box-shadow: inset 0 1px #ffffff36, 0 2px 4px #241b2529, 0 7px 16px #241b2520;
+  color: white;
+  border: 1px solid #22211f;
+
+  &:hover {
+    box-shadow: inset 0 1px #ffffff36, 0 5px 12px #241b2540;
+  }
+}
+
+@utility landing-shell {
+  width: min(100% - 2 * clamp(22px, 5.55vw, 100px), 1280px);
+  margin-inline: auto;
+}
+
+@utility landing-preview {
+  font-family: "DM Sans Variable", system-ui, sans-serif;
+}
+
+@utility optics-warm {
+  background:
+    radial-gradient(ellipse 23% 29% at -2% 75%, #3448ed 10%, #4858ef 29%, #6872eaab 50%, transparent 84%),
+    radial-gradient(ellipse 38% 20% at 10% 54%, #ffbd5c 0%, #f9b35bd9 29%, #ffc07980 54%, transparent 85%),
+    radial-gradient(ellipse 37% 23% at 25% 58%, #ff9c5a70 0%, transparent 79%);
+}
+
+@utility optics-spectrum {
+  background: linear-gradient(
+    90deg,
+    transparent 0 72vw,
+    #fff9 78vw,
+    #f9ddd1 81vw,
+    #faad92 84vw,
+    #ff8869 88vw,
+    #f87859 91vw,
+    #ec806e 93vw,
+    #a673a1 95vw,
+    #6073d8 97vw,
+    #6789ec 99vw,
+    #a3baf9 101vw,
+    #e5edff 104vw,
+    #fff 109vw
+  );
+  mask-image: linear-gradient(180deg, transparent 1%, #0002 10%, #0008 16%, #000e 26%, #000 35% 64%, transparent 92%);
+}
+
+@utility optics-facets {
+  --facet-width: clamp(32px, 4.02vw, 74px);
+  background: repeating-linear-gradient(
+    90deg,
+    #fffffff0 0 1px,
+    #ffffff7a 1.5px,
+    #ffffff2e 3px,
+    #ffffff0d 10px,
+    transparent 18px,
+    #a5a5a509 calc(var(--facet-width) - 1px),
+    #ffffff20 var(--facet-width)
+  );
+}
+
+@utility optics-facet-fade {
+  mask-image: linear-gradient(166deg, transparent 23%, #0002 28%, #000b 33%, #000 38% 81%, transparent 100%);
+}
+
+@utility optics-grain {
+  background-image: url('./assets/hero-grain.png');
+  mix-blend-mode: soft-light;
+}
+
+@utility workflow-light {
+  background:
+    radial-gradient(ellipse 43% 31% at 100% 106%, #7766d8 4%, #8b77e0b3 39%, transparent 76%),
+    radial-gradient(ellipse 51% 41% at 91% 101%, #f68b68 0%, #f6ab8bc9 44%, transparent 77%),
+    radial-gradient(ellipse 43% 34% at 65% 103%, #f3b86b 0%, #ffd5a3ad 47%, transparent 78%);
+}
+
+@utility workspace-chat-light {
+  background:
+    repeating-linear-gradient(106deg, transparent 0 43px, #ffffff9c 44px, transparent 46px 62px),
+    radial-gradient(ellipse 44% 105% at 104% 2%, #ad98da38, transparent 78%),
+    radial-gradient(ellipse 50% 100% at 77% 0%, #f0ae8940, transparent 72%);
+  mask-image: linear-gradient(135deg, transparent 36%, #000 67%, transparent 100%);
+}
+
+@utility workspace-data-light {
+  background:
+    repeating-linear-gradient(106deg, transparent 0 43px, #ffffff7a 44px, transparent 46px 62px),
+    radial-gradient(ellipse 45% 150% at 100% 105%, #a993d85e, transparent 77%),
+    radial-gradient(ellipse 57% 125% at 70% 115%, #f3a57253, transparent 76%);
+  mask-image: linear-gradient(90deg, transparent 34%, black);
+}
+
+@utility schema-flow {
+  --xy-background-color: transparent;
+  --xy-controls-button-background-color: var(--color-paper);
+  --xy-controls-button-background-color-hover: var(--color-accent-soft);
+  --xy-controls-button-color: var(--color-muted);
+  --xy-controls-button-color-hover: var(--color-accent);
+  --xy-controls-button-border-color: var(--color-edge);
+  --xy-controls-box-shadow: 0 3px 10px #33264512;
+}
+
+@utility collaboration-panel {
+  background:
+    radial-gradient(ellipse 68% 80% at 93% 110%, #a18bd66b, transparent 76%),
+    radial-gradient(ellipse 65% 48% at 20% 105%, #efaa6e82, transparent 76%),
+    linear-gradient(145deg, #ebe8e4, #f4efef);
+}
+
+@utility security-grid {
+  background-image:
+    linear-gradient(115deg, transparent 45%, #29272e 100%),
+    repeating-linear-gradient(0deg, #ffffff0c 0 1px, transparent 1px 40px),
+    repeating-linear-gradient(90deg, #ffffff0c 0 1px, transparent 1px 40px);
+  mask-image: linear-gradient(90deg, transparent 12%, #000b 64%, black);
+}
+
+@utility security-rings {
+  background:
+    radial-gradient(circle, #68508630, transparent 60%),
+    repeating-radial-gradient(circle, transparent 0 37px, #ffffff15 37px 38px, transparent 38px 48px);
+  box-shadow: 0 0 0 1px #ffffff16, 0 0 0 18px #ffffff04, 0 0 0 19px #ffffff13;
+  mask-image: linear-gradient(140deg, transparent 18%, black 77%);
+}
+
+@utility closing-light {
+  background:
+    radial-gradient(ellipse 38% 51% at 96% 84%, #f0ad755e, transparent 79%),
+    radial-gradient(ellipse 30% 56% at 17% 88%, #af9ad74a, transparent 86%);
+}
+
+@utility footer-wordmark {
+  color: #e5e5e2;
+  text-shadow: 0 -.014em .016em #65656144, 0 .005em 0 #fff;
+}
+
+@utility footer-mark {
+  filter: drop-shadow(0 -.011em .008em #65656155) drop-shadow(0 .004em 0 #fff);
+}
+
+@utility footer-spectrum {
+  background:
+    radial-gradient(ellipse 16% 65% at 18% 115%, #edf0ffb8, transparent 85%),
+    linear-gradient(180deg, transparent 33%, #6c72e929 47%, #4756e6c9 76%, #3546ec 100%),
+    linear-gradient(100deg, #efc378, #f4a269 33%, #ec766e 75%, #e46779);
+  mask-image: linear-gradient(180deg, transparent, #0008 18%, #000 42%);
+}
+
+@keyframes workflow-travel {
+  0% { stroke-dashoffset: 100; opacity: 0; }
+  22%, 72% { opacity: .94; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@utility workflow-pulse {
+  @media (prefers-reduced-motion: no-preference) {
+    stroke-dasharray: 18 82;
+    animation: workflow-travel 1.25s linear infinite;
+  }
+}
+
+@keyframes sample-step {
+  0%, 70%, 100% { transform: translateY(0); opacity: .55; }
+  35% { transform: translateY(-3px); opacity: 1; }
+}
+
+@utility sample-dot {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: sample-step 1s ease-in-out infinite;
+  }
+}
+
+@keyframes landing-reveal {
+  from { opacity: 0; transform: translateY(var(--enter-offset, 12px)); filter: blur(var(--enter-blur, 0)); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+@utility landing-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: landing-reveal var(--enter-duration, .64s) cubic-bezier(.2, .75, .25, 1) var(--enter-delay, 0ms) both;
   }
 }

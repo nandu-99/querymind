@@ -4,8 +4,8 @@ import {
 import type { Chart } from "./api"
 import { formatColumn, formatValue } from "./format"
 
-const colors = ["#386657", "#72726c", "#946a4a", "#617483"]
-const tick = { fill: "#5b5b63", fontSize: 12 }
+const colors = ["var(--color-accent)", "#7b7192", "#92775e", "#65768a"]
+const tick = { fill: "var(--color-muted)", fontSize: 12 }
 
 export default function ResultChart({ chart }: { chart: Chart }) {
   const { kind, result, label_index, series } = chart
@@ -23,19 +23,19 @@ export default function ResultChart({ chart }: { chart: Chart }) {
         const columnIndex = Number(String(item.dataKey).slice(5))
         return [formatValue(Number(value), columns[columnIndex]), formatColumn(columns[columnIndex])]
       }}
-      contentStyle={{ border: "1px solid #e6e6e3", borderRadius: 8 }}
+      contentStyle={{ border: "1px solid var(--color-edge)", borderRadius: 8 }}
     />
   )
   const legend = !single && <Legend wrapperStyle={{ fontSize: 12 }} />
 
   return (
-    <figure aria-label={title} className="border-t border-edge pt-4">
+    <figure aria-label={title}>
       <figcaption className="mb-4 text-[15px] font-semibold">{title}</figcaption>
       <div style={{ height: kind === "bar" ? Math.max(160, Math.min(480, rows.length * 36 + 42)) : 280 }}>
         <ResponsiveContainer width="100%" height="100%">
           {kind === "bar" ? (
             <BarChart data={rows} layout="vertical" margin={{ right: 16 }}>
-              <CartesianGrid stroke="#e6e6e3" horizontal={false} />
+              <CartesianGrid stroke="var(--color-edge)" horizontal={false} />
               <XAxis type="number" tick={tick} tickFormatter={formatAxis} tickLine={false} />
               <YAxis type="category" dataKey="label" tick={tick} width="auto" tickLine={false} />
               {tooltip}
@@ -47,7 +47,7 @@ export default function ResultChart({ chart }: { chart: Chart }) {
             </BarChart>
           ) : (
             <LineChart data={rows} margin={{ right: 16 }}>
-              <CartesianGrid stroke="#e6e6e3" vertical={false} />
+              <CartesianGrid stroke="var(--color-edge)" vertical={false} />
               <XAxis dataKey="label" tick={tick} tickLine={false} />
               <YAxis tick={tick} width="auto" tickFormatter={formatAxis} tickLine={false} />
               {tooltip}

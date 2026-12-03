@@ -5,6 +5,7 @@ import { lazy, StrictMode, Suspense } from "react"
 import { createRoot } from "react-dom/client"
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { ChatPage } from "./chat/ChatPage"
+import LandingPage from "./landing/LandingPage"
 import { WorkspaceLayout } from "./layout/WorkspaceLayout"
 
 const DataPage = lazy(() => import("./schema/DataPage"))
@@ -18,7 +19,9 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/chat" replace />} />
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/querymind" element={<LandingPage />} />
+        <Route path="/interface" element={<Navigate to="/chat" replace />} />
         <Route element={<WorkspaceLayout />}>
           <Route path="/chat/:chatId?" element={<ChatPage />} />
           <Route

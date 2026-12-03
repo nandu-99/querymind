@@ -32,7 +32,7 @@ function TableCard({ data }: NodeProps<TableNode>) {
   if (table.name === "orders") ports.push(...orderPorts)
 
   return (
-    <div className={`relative w-44 rounded-lg border bg-white ${active ? "border-ink" : "border-edge"}`}>
+    <div className={`relative w-44 rounded-lg border bg-white ${active ? "border-accent" : "border-edge"}`}>
       <button
         type="button"
         aria-label={`Inspect ${table.name}`}
@@ -43,7 +43,7 @@ function TableCard({ data }: NodeProps<TableNode>) {
         }}
         className={`nodrag w-full rounded-lg text-left ${active ? "text-ink" : "text-muted hover:text-ink"}`}
       >
-        <span className={`block rounded-t-lg border-b px-3 py-2 font-mono text-[13px] font-semibold ${active ? "border-edge bg-selected" : "border-edge bg-panel"}`}>
+        <span className={`block rounded-t-lg border-b border-edge px-3 py-2 font-mono text-[13px] font-semibold ${active ? "bg-accent-soft text-accent" : "bg-panel"}`}>
           {table.name}
         </span>
         <span className="block space-y-0.5 px-3 py-2 font-mono text-[11px]">
@@ -84,7 +84,7 @@ export function SchemaDiagram({ schema, selected, onSelect }: {
     const targetSide = horizontal ? (from.x < to.x ? Position.Left : Position.Right)
       : from.y < to.y ? Position.Top : Position.Bottom
     const active = source === selected || target === selected
-    const color = active ? "#386657" : "#a8a8a2"
+    const color = active ? "var(--color-accent)" : "#a8a2a0"
     const sourcePort = source === "orders" && !horizontal ? `${sourceSide}-${from.x > to.x ? "west" : "east"}` : sourceSide
     const targetPort = target === "orders" && !horizontal ? `${targetSide}-${from.x < to.x ? "west" : "east"}` : targetSide
     return {
@@ -109,6 +109,7 @@ export function SchemaDiagram({ schema, selected, onSelect }: {
       </div>
       <div className="h-[25rem] min-w-0 xl:h-[34rem]">
         <ReactFlow
+          className="schema-flow"
           fitView
           fitViewOptions={{ padding: 0.13, maxZoom: 1 }}
           minZoom={0.3}

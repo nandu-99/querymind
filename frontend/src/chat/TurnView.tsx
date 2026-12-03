@@ -1,7 +1,8 @@
 import * as Collapsible from "@radix-ui/react-collapsible"
-import { IconCheck, IconChevronDown, IconCopy } from "@tabler/icons-react"
+import { IconCheck, IconChevronDown, IconCopy, IconLoader2 } from "@tabler/icons-react"
 import { lazy, Suspense, useEffect, useState } from "react"
 import { Link } from "react-router-dom"
+import { BrandMark } from "../layout/Brand"
 import type { QueryTrace, Result, Turn, TurnPerformance } from "./api"
 import { formatColumn, formatValue } from "./format"
 
@@ -22,52 +23,62 @@ export function TurnView({ turn }: { turn: Turn }) {
     : null
 
   return (
-    <section aria-label="Chat turn" className="space-y-5">
-      <p className="ml-auto w-fit max-w-[90%] rounded-xl bg-panel px-4 py-2.5 text-[15px] leading-relaxed wrap-anywhere whitespace-pre-wrap">
+    <section aria-label="Chat turn" className="space-y-3.5">
+      <p className="ml-auto w-fit max-w-[92%] rounded-[17px] rounded-br-md border border-accent/15 bg-[#f2edf7] px-3.5 py-2.5 text-[15px] leading-relaxed wrap-anywhere whitespace-pre-wrap sm:max-w-[85%] sm:px-4">
         {turn.question}
       </p>
-      <div className="space-y-4">
-        {metric?.kind === "metric_selected" && !trace && (
-          <p className="text-[13px] text-muted">
-            Metric definition{" "}
-            <Link className="font-medium text-pine underline underline-offset-2"
-              to={{ pathname: "/data/definitions", search: `?${new URLSearchParams({ definition: metric.data.id })}` }}>
-              {metric.data.name}
-            </Link>
-            <span className="ml-2 text-xs">v{metric.data.version}</span>
+      <div className="min-w-0 overflow-hidden rounded-2xl border border-edge bg-white shadow-[0_5px_18px_#33264509]">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-edge bg-panel/75 px-4 py-2.5 sm:px-5">
+          <p className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <span className="grid size-7 place-items-center rounded-lg bg-ink text-white"><BrandMark className="size-[18px]" /></span>
+            QueryMind
           </p>
-        )}
-        {proposed?.kind === "sql_generated" && !trace && <SqlBlock key={proposed.sequence} sql={proposed.data.sql} />}
-        {status && <p role="status" className="border-l-2 border-edge pl-3 text-[13px] text-muted">{status}</p>}
-        {complete && (
-          <>
-            <p role="status" className="flex items-center gap-2 text-[13px] text-muted">
-              <span className="size-1.5 rounded-full bg-pine" />
-              {complete.result.truncated ? "Showing first" : "Completed ·"} {complete.result.rows.length} {complete.result.rows.length === 1 ? "row" : "rows"} · {complete.duration_ms} ms
+          {status && <p role="status" className="flex items-center gap-1.5 text-xs text-muted">
+            <IconLoader2 size={14} className="text-accent motion-safe:animate-spin" aria-hidden="true" />{status}
+          </p>}
+          {complete && <p role="status" className="flex items-center gap-1.5 text-xs text-muted">
+            <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
+            {complete.result.truncated ? "Showing first" : "Completed ·"} {complete.result.rows.length} {complete.result.rows.length === 1 ? "row" : "rows"} · {complete.duration_ms} ms
+          </p>}
+        </div>
+        <div className="space-y-4 px-4 py-4 empty:hidden sm:px-5 sm:py-5">
+          {metric?.kind === "metric_selected" && !trace && (
+            <p className="text-[13px] text-muted">
+              Metric definition{" "}
+              <Link className="font-medium text-accent underline underline-offset-2"
+                to={{ pathname: "/data/definitions", search: `?${new URLSearchParams({ definition: metric.data.id })}` }}>
+                {metric.data.name}
+              </Link>
+              <span className="ml-2 text-xs">v{metric.data.version}</span>
             </p>
-            <p className="text-[15px] leading-relaxed">{complete.answer}</p>
-            <ResultTable result={complete.result} />
-            {trace && <CalculationDetails trace={trace} performance={complete.performance} />}
-          </>
-        )}
-        {chart && (
-          <>
-            <Suspense fallback={<p role="status" className="text-sm text-muted">Loading chart…</p>}>
-              <ResultChart chart={chart.chart} />
-            </Suspense>
-            {chart.performance && (
-              <p className="text-xs text-muted">
-                Reused saved rows · {chart.performance.model_requests} model requests · {chart.performance.analytics_queries} analytics queries
-              </p>
-            )}
-          </>
-        )}
-        {(latest?.kind === "clarification" || latest?.kind === "error") && (
-          <p role={latest.kind === "error" ? "alert" : undefined}
-             className={latest.kind === "error" ? "text-[15px] text-error" : "text-[15px] leading-relaxed"}>
-            {latest.data.message}
-          </p>
-        )}
+          )}
+          {proposed?.kind === "sql_generated" && !trace && <SqlBlock key={proposed.sequence} sql={proposed.data.sql} />}
+          {complete && (
+            <>
+              <p className="text-[15px] leading-relaxed">{complete.answer}</p>
+              <ResultTable result={complete.result} />
+              {trace && <CalculationDetails trace={trace} performance={complete.performance} />}
+            </>
+          )}
+          {chart && (
+            <>
+              <Suspense fallback={<p role="status" className="text-sm text-muted">Loading chart…</p>}>
+                <ResultChart chart={chart.chart} />
+              </Suspense>
+              {chart.performance && (
+                <p className="text-xs text-muted">
+                  Reused saved rows · {chart.performance.model_requests} model requests · {chart.performance.analytics_queries} analytics queries
+                </p>
+              )}
+            </>
+          )}
+          {(latest?.kind === "clarification" || latest?.kind === "error") && (
+            <p role={latest.kind === "error" ? "alert" : undefined}
+               className={latest.kind === "error" ? "text-[15px] text-error" : "text-[15px] leading-relaxed"}>
+              {latest.data.message}
+            </p>
+          )}
+        </div>
       </div>
     </section>
   )
@@ -79,14 +90,14 @@ function CalculationDetails({ trace, performance }: { trace: QueryTrace; perform
   const otherClauses = trace.clauses.filter((clause) => !clause.date)
 
   return (
-    <Collapsible.Root className="overflow-hidden rounded-xl border border-edge bg-white">
+    <Collapsible.Root className="overflow-hidden rounded-xl border border-edge bg-paper">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-        <Collapsible.Trigger className="group flex items-center gap-2 rounded text-sm font-medium hover:text-pine">
+        <Collapsible.Trigger className="group flex items-center gap-2 rounded text-sm font-medium hover:text-accent">
           <IconChevronDown size={15} stroke={1.5} className="-rotate-90 group-data-[state=open]:rotate-0" />
           How this was calculated
         </Collapsible.Trigger>
         {metric && (
-          <Link className="text-xs font-medium text-pine underline underline-offset-2"
+          <Link className="text-xs font-medium text-accent underline underline-offset-2"
             to={{ pathname: "/data/definitions", search: `?${new URLSearchParams({ definition: metric.id })}` }}>
             {metric.name} · v{metric.version} used
           </Link>
@@ -119,7 +130,7 @@ function CalculationDetails({ trace, performance }: { trace: QueryTrace; perform
               {trace.tables.map((table) => (
                 <li key={table}>
                   <Link to={{ pathname: "/data/preview", search: `?${new URLSearchParams({ table })}` }}
-                    className="inline-block rounded-md border border-edge px-2 py-1 font-mono text-xs text-pine hover:bg-selected">
+                    className="inline-block rounded-md border border-edge px-2 py-1 font-mono text-xs text-accent hover:bg-selected">
                     {table}
                   </Link>
                 </li>
@@ -224,13 +235,13 @@ function ResultTable({ result }: { result: Result }) {
     result.rows.every((row) => row[index] === null || typeof row[index] === "number"))
 
   return (
-    <div tabIndex={0} className="max-h-72 overflow-auto rounded-[1px]">
+    <div tabIndex={0} className="max-h-72 overflow-auto rounded-xl border border-edge focus-visible:outline-inset">
       <table className="w-full min-w-max border-collapse text-[13px]">
         <caption className="sr-only">Query results</caption>
-        <thead className="sticky top-0 bg-paper">
-          <tr className="border-y border-edge">
+        <thead className="sticky top-0 bg-panel">
+          <tr className="border-b border-edge">
             {result.columns.map((column, index) => (
-              <th key={index} scope="col" className={`px-2 py-2 font-medium ${numeric[index] ? "text-right" : "text-left"}`}>
+              <th key={index} scope="col" className={`px-3 py-2 font-medium ${numeric[index] ? "text-right" : "text-left"}`}>
                 {formatColumn(column)}
               </th>
             ))}
@@ -238,9 +249,9 @@ function ResultTable({ result }: { result: Result }) {
         </thead>
         <tbody>
           {result.rows.map((row, index) => (
-            <tr key={index} className="border-b border-edge">
+            <tr key={index} className="border-b border-edge last:border-0">
               {row.map((value, column) => (
-                <td key={column} className={`px-2 py-2 tabular-nums ${numeric[column] ? "text-right" : "text-left"}`}>
+                <td key={column} className={`px-3 py-2 tabular-nums ${numeric[column] ? "text-right" : "text-left"}`}>
                   {formatValue(value, result.columns[column])}
                 </td>
               ))}

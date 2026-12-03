@@ -3,7 +3,7 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { getTableRows, type RowsPage, type SchemaTable } from "./api"
 
-const control = "h-9 min-w-0 rounded-md border border-edge bg-white px-2.5 text-sm focus-visible:outline-pine"
+const control = "h-9 min-w-0 rounded-md border border-edge bg-white px-2.5 text-sm focus-visible:outline-accent"
 const button = `${control} inline-flex items-center justify-center gap-1.5 font-medium hover:bg-selected disabled:opacity-40`
 const number = new Intl.NumberFormat("en-IN")
 
@@ -90,7 +90,7 @@ export function DataPreview({ table, tables }: { table: SchemaTable; tables: Sch
       {data && (
         <>
           <div role="region" aria-label={`${table.name} table`} tabIndex={0}
-            className="max-h-[34rem] overflow-auto focus-visible:outline-inset focus-visible:outline-pine">
+            className="max-h-[34rem] overflow-auto focus-visible:outline-inset focus-visible:outline-accent">
             <table className="w-full border-separate border-spacing-0 text-left font-mono text-xs">
               <thead className="sticky top-0 z-10 bg-panel text-ink">
                 <tr>

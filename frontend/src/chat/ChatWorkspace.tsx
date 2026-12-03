@@ -1,7 +1,8 @@
-import { IconArrowRight, IconArrowUp } from "@tabler/icons-react"
+import { IconArrowRight, IconArrowUp, IconChartBar, IconPackage, IconWallet } from "@tabler/icons-react"
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { getSchema } from "../schema/api"
+import { BrandMark } from "../layout/Brand"
 import { createChat, getChat, statusAfter, submitTurn, subscribeToTurn, type Turn } from "./api"
 import { TurnView } from "./TurnView"
 
@@ -9,24 +10,29 @@ const returnsPrompt = "Which delivery city had the highest order return rate for
 const breakdownPrompt = "Which product categories contributed the most returned units there?"
 const chartPrompt = "Show that as a bar chart."
 const prompts = [
-  "How much did customers pay for orders containing electronics, by delivery city?",
-  "How many orders were delivered in each city?",
+  { label: "Electronics payments", question: "How much did customers pay for orders containing electronics, by delivery city?", icon: IconWallet },
+  { label: "Delivered orders", question: "How many orders were delivered in each city?", icon: IconPackage },
 ]
 
-function returnsFollowups(turn?: Turn) {
+function suggestedFollowups(turn?: Turn) {
   const event = turn?.events.at(-1)
   if (event?.kind === "clarification" && event.data.return_investigation?.awaiting_city) {
     return event.data.return_investigation.cities
   }
-  if (event?.kind !== "answer_ready" || !event.data.return_investigation?.cities.length) return []
-  return event.data.result.columns.includes("city") ? [breakdownPrompt] : [chartPrompt]
+  if (event?.kind !== "answer_ready" || !event.data.result.rows.length) return []
+  return event.data.return_investigation?.cities.length && event.data.result.columns.includes("city")
+    ? [breakdownPrompt] : [chartPrompt]
 }
 
-export function ChatWorkspace({ chatId, onSubmitted }: { chatId?: string; onSubmitted: () => void }) {
+export function ChatWorkspace({ chatId, initialQuestion, onSubmitted }: {
+  chatId?: string
+  initialQuestion: string
+  onSubmitted: () => void
+}) {
   const navigate = useNavigate()
   const [turns, setTurns] = useState<Turn[]>([])
   const [returnsAvailable, setReturnsAvailable] = useState(false)
-  const [draft, setDraft] = useState("")
+  const [draft, setDraft] = useState(initialQuestion)
   const [loadState, setLoadState] = useState(chatId ? "loading" : "ready")
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [sending, setSending] = useState(false)
@@ -130,7 +136,7 @@ export function ChatWorkspace({ chatId, onSubmitted }: { chatId?: string; onSubm
   }
 
   const empty = loadState === "ready" && turns.length === 0
-  const followups = returnsFollowups(turns.at(-1))
+  const followups = suggestedFollowups(turns.at(-1))
 
   useEffect(() => {
     if (!empty) return
@@ -149,7 +155,8 @@ export function ChatWorkspace({ chatId, onSubmitted }: { chatId?: string; onSubm
   }
 
   return (
-    <main className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] overflow-clip">
+    <main className="relative isolate grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] overflow-clip">
+      <div aria-hidden="true" className="workspace-chat-light pointer-events-none absolute inset-x-0 top-0 -z-10 h-[min(48%,360px)]" />
       <div
         ref={timeline}
         role="region"
@@ -162,26 +169,36 @@ export function ChatWorkspace({ chatId, onSubmitted }: { chatId?: string; onSubm
         }}
       >
         {empty ? (
-          <section className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col justify-center px-4 py-10 sm:px-7">
-            <h1 className="text-[clamp(1.9rem,5vw,2.8rem)] leading-[1.1] font-semibold tracking-[-0.045em]">
+          <section className="mx-auto flex min-h-full w-full max-w-[51rem] flex-col justify-center px-4 py-9 sm:px-7 sm:py-12">
+            <div className="grid size-11 place-items-center rounded-[13px] border border-[#dcd7e5] bg-linear-to-br from-white to-accent-soft text-accent shadow-[0_4px_12px_#6445a212]"><BrandMark className="size-6" /></div>
+            <h1 className="mt-5 max-w-xl text-[clamp(34px,4vw,56px)] leading-[1.04] font-[520] tracking-[-.065em]">
               What would you like to know about your store?
             </h1>
-            <div className="mt-8 max-w-[36rem] border-t border-edge">
-              {(returnsAvailable ? [returnsPrompt, ...prompts] : prompts).map((prompt) => (
+            <p className="mt-4 max-w-[47ch] text-base leading-relaxed text-muted">Start with a question about orders or payments in the sample marketplace.</p>
+            <div className="mt-7 overflow-hidden rounded-2xl border border-edge bg-white/85 shadow-[0_5px_18px_#33264509]">
+              {[...prompts, {
+                label: returnsAvailable ? "Investigate returns" : "Compare cities",
+                question: returnsAvailable ? returnsPrompt : "Which delivery city performed best?",
+                icon: IconChartBar,
+              }].map(({ question, label, icon: Icon }) => (
                 <button
-                  key={prompt}
+                  key={question}
                   disabled={sending}
-                  onClick={() => choosePrompt(prompt)}
-                  className="flex w-full items-center justify-between gap-4 border-b border-edge py-3 text-left text-sm text-muted hover:text-ink disabled:opacity-50"
+                  onClick={() => choosePrompt(question)}
+                  className="flex w-full items-center gap-3 px-3 py-2.5 text-left not-last:border-b not-last:border-edge hover:bg-panel focus-visible:outline-inset disabled:opacity-50 sm:px-4"
                 >
-                  <span>{prompt}</span>
-                  <IconArrowRight size={16} stroke={1.5} className="shrink-0" />
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><Icon size={16} aria-hidden="true" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">{label}</span>
+                    <span className="mt-0.5 block text-xs leading-snug text-muted">{question}</span>
+                  </span>
+                  <IconArrowRight size={16} stroke={1.5} className="shrink-0 text-muted" aria-hidden="true" />
                 </button>
               ))}
             </div>
           </section>
         ) : (
-          <div className="mx-auto w-full max-w-[46rem] space-y-9 px-4 pt-8 pb-6 sm:px-7 sm:pt-10">
+          <div className="mx-auto w-full max-w-[51rem] space-y-7 px-4 py-6 sm:space-y-8 sm:px-7 sm:py-8">
             {loadState === "loading" && <p role="status" className="text-sm text-muted">Loading conversation…</p>}
             {loadState === "failed" && (
               <p role="alert" className="text-sm text-error">
@@ -192,7 +209,7 @@ export function ChatWorkspace({ chatId, onSubmitted }: { chatId?: string; onSubm
             {!disabled && followups.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {followups.map((prompt) => <button key={prompt} onClick={() => choosePrompt(prompt)}
-                  className="rounded-md border border-edge bg-white px-3 py-2 text-left text-sm hover:bg-selected">
+                  className="rounded-lg border border-edge bg-white px-3 py-2 text-left text-sm hover:bg-accent-soft">
                   {prompt}
                 </button>)}
               </div>
@@ -208,10 +225,10 @@ export function ChatWorkspace({ chatId, onSubmitted }: { chatId?: string; onSubm
           </div>
         )}
       </div>
-      <div className="bg-paper px-4 pt-2 pb-5 sm:px-7 sm:pb-7">
-        <form onSubmit={submit} className="mx-auto w-full max-w-[42.5rem]">
+      <div className="bg-linear-to-t from-paper via-paper to-paper/70 pt-2 pb-[max(16px,env(safe-area-inset-bottom))] sm:pb-6">
+        <form onSubmit={submit} className="mx-auto w-full max-w-[51rem] px-4 sm:px-7">
           {error && <p role="alert" className="mb-2 text-sm text-error">{error}</p>}
-          <div className="flex items-end gap-2 rounded-xl border border-edge bg-white p-2 focus-within:border-muted">
+          <div className="flex items-end gap-2 rounded-2xl border border-edge bg-white p-2 shadow-[0_5px_24px_#33264512] focus-within:border-accent/55">
             <textarea
               ref={composer}
               aria-label="Ask about your store"
@@ -221,13 +238,13 @@ export function ChatWorkspace({ chatId, onSubmitted }: { chatId?: string; onSubm
               maxLength={4000}
               onChange={(event) => setDraft(event.currentTarget.value)}
               onKeyDown={onKeyDown}
-              className="min-h-9 max-h-32 flex-1 resize-none rounded-md px-2 py-2 text-[15px] leading-5 placeholder:text-muted focus-visible:outline-none [field-sizing:content]"
+              className="min-h-10 max-h-32 min-w-0 flex-1 resize-none rounded-md px-2 py-2.5 text-base leading-5 placeholder:text-muted focus-visible:outline-none [field-sizing:content] sm:text-[15px]"
             />
             <button
               type="submit"
               aria-label="Send message"
               disabled={disabled || !draft.trim()}
-              className="grid size-9 shrink-0 place-items-center rounded-[8px] bg-action text-white transition-colors hover:bg-ink disabled:bg-selected disabled:text-muted"
+              className="brand-action grid size-10 shrink-0 place-items-center rounded-xl disabled:border-edge disabled:bg-panel disabled:bg-none disabled:text-subtle disabled:shadow-none"
             >
               <IconArrowUp size={19} stroke={1.65} />
             </button>
