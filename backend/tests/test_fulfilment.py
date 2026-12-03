@@ -1,11 +1,35 @@
 import os
 import unittest
+from pathlib import Path
 
 import psycopg
 from psycopg.rows import dict_row
 
+from querymind.catalog import TABLES, retrieve_context
 from querymind.seed_fulfilment import load_fulfilment, verify_fulfilment
-from querymind.seed_marketplace import load_snapshot
+from querymind.seed_marketplace import COPY_COLUMNS, load_snapshot
+from querymind.sql_policy import validate_sql
+
+REFERENCE = Path(__file__).resolve().parents[1] / "db" / "reference"
+
+
+class FulfilmentCatalogTests(unittest.TestCase):
+    def test_fulfilment_context_tracks_available_tables(self):
+        base = retrieve_context("What was the late shipment rate?", COPY_COLUMNS)
+        self.assertIn("marketplace.orders:", base)
+        self.assertNotIn("marketplace.shipments:", base)
+        current = retrieve_context("What was the late shipment rate?", TABLES)
+        self.assertIn("marketplace.shipments:", current)
+        self.assertIn("delivered_at > promised_delivery_at", current)
+        returned = retrieve_context("What percentage of Apparel units were returned?", TABLES)
+        self.assertIn("100.0 * received_units / NULLIF(delivered_units, 0)", returned)
+        self.assertIn("Use two separate aggregates", returned)
+        self.assertIn("return_items INNER JOIN returns filtered to status = 'received'", returned)
+
+    def test_fulfilment_reference_sql_passes_analytics_policy(self):
+        for name in ("net_collected_payments.sql", "late_shipment_rate_hyderabad.sql", "apparel_unit_return_rate.sql"):
+            with self.subTest(reference=name):
+                validate_sql((REFERENCE / name).read_text())
 
 
 @unittest.skipUnless(os.getenv("QUERYMIND_TEST_FULFILMENT_DATABASE_URL"), "Set the empty fulfilment test database URL.")
