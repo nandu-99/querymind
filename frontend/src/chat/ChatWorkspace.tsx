@@ -5,10 +5,8 @@ import { getSchema } from "../schema/api"
 import { BrandMark } from "../layout/Brand"
 import { createChat, getChat, statusAfter, submitTurn, subscribeToTurn, type Turn } from "./api"
 import { TurnView } from "./TurnView"
+import { breakdownPrompt, chartPrompt, returnsPrompt } from "./walkthrough"
 
-const returnsPrompt = "Which delivery city had the highest order return rate for March 2026?"
-const breakdownPrompt = "Which product categories contributed the most returned units there?"
-const chartPrompt = "Show that as a bar chart."
 const prompts = [
   { label: "Electronics payments", question: "How much did customers pay for orders containing electronics, by delivery city?", icon: IconWallet },
   { label: "Delivered orders", question: "How many orders were delivered in each city?", icon: IconPackage },

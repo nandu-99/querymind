@@ -6,6 +6,8 @@ QueryMind is a conversational analytics app for a synthetic Indian e-commerce ma
 
 Open the [landing page](http://localhost:5173/) to explore the interactive sample. For this live walkthrough, connect the analytics database to snapshot `1729` and choose **Open workspace**.
 
+The [user walkthrough](http://localhost:5173/how-it-works) shows the returns investigation in screenshots. The [system design article](http://localhost:5173/system-design) covers the data model, SQL execution, and how chat reconnects.
+
 1. Ask **“Which delivery city had the highest order return rate for March 2026?”** The result is **Guwahati at 14.40%**.
 2. Ask **“Which product categories contributed the most returned units there?”** QueryMind carries the city and date range into the follow-up. **Apparel leads with 6 returned units**.
 3. Open **How this was calculated** to inspect the executed SQL, filters, and source tables. Follow a source-table link to **Data preview**, where you can filter live rows and see the matching and total row counts.

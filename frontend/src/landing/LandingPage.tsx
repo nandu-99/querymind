@@ -1,9 +1,9 @@
 import { IconDatabase, IconPlayerPlay } from "@tabler/icons-react"
 import { useLayoutEffect } from "react"
 import { Link } from "react-router-dom"
-import { Brand } from "../layout/Brand"
+import { PublicHeader, secondaryAction } from "../layout/PublicHeader"
 import { LandingDemo } from "./LandingDemo"
-import { LandingClosing, LandingFeatures, LandingFooter, LandingSafeguards, LandingWorkflow, secondaryAction } from "./LandingSections"
+import { LandingClosing, LandingFeatures, LandingFooter, LandingSafeguards, LandingWorkflow } from "./LandingSections"
 
 function HeroOptics() {
   return (
@@ -28,17 +28,7 @@ export default function LandingPage() {
 
   return (
     <div id="top" className="relative isolate min-h-dvh overflow-clip bg-linear-[140deg,#f2f1ee_12%,#f7f5f0_59%,#eeedf3_100%]">
-      <header className="sticky top-0 z-30 bg-[#f2f1eedb] backdrop-blur-md">
-        <div className="landing-shell flex min-h-16 items-center justify-between gap-3 sm:min-h-[72px]">
-          <Brand />
-          <nav aria-label="Main navigation" className="flex items-center gap-3 sm:gap-7">
-            <a href="#how-it-works" className="hidden rounded-sm text-sm font-medium text-muted hover:text-ink sm:inline">How it works</a>
-            <a href="#system-design" className="hidden rounded-sm text-sm font-medium text-muted hover:text-ink sm:inline">System design</a>
-            <a href="#explore-data" className="hidden rounded-sm text-sm font-medium text-muted hover:text-ink sm:inline">Explore data</a>
-            <Link to="/chat" className="inline-flex min-h-9 items-center rounded-[9px] border border-white/85 bg-white/50 px-3 py-1.5 text-sm font-semibold whitespace-nowrap shadow-sm hover:bg-white">Open workspace</Link>
-          </nav>
-        </div>
-      </header>
+      <PublicHeader landing />
       <main>
         <section aria-labelledby="landing-title" className="relative isolate">
           <HeroOptics />
@@ -54,7 +44,7 @@ export default function LandingPage() {
             </p>
             <div className="landing-enter mt-[23px] flex flex-wrap gap-2 [--enter-blur:4px] [--enter-delay:225ms] sm:mt-[27px] sm:gap-3">
               <a href="#sample-question" className="brand-action inline-flex min-h-11 items-center gap-2 rounded-[10px] px-4 text-sm font-semibold"><IconPlayerPlay size={16} aria-hidden="true" /> Try the sample</a>
-              <a href="#how-it-works" className={secondaryAction}>See how it works</a>
+              <Link to="/how-it-works" className={secondaryAction}>See how it works</Link>
             </div>
             <LandingDemo />
           </div>

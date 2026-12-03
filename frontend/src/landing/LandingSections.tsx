@@ -5,8 +5,8 @@ import {
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { BrandMark } from "../layout/Brand"
+import { secondaryAction } from "../layout/PublicHeader"
 
-export const secondaryAction = "inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border border-white bg-[#fcfbf8dc] px-4 py-2.5 text-sm font-semibold whitespace-nowrap shadow-[0_1px_2px_#3e2a221d,0_5px_14px_#3e2a220e] hover:bg-white"
 const heading = "text-[clamp(34px,4.15vw,60px)] leading-[1.06] font-[480] tracking-[-.057em]"
 const workflowSteps = [
   { label: "Find the right tables", icon: IconSearch },
@@ -230,7 +230,7 @@ export function LandingClosing() {
         <p className="mx-auto mt-4 max-w-[490px] text-base leading-relaxed text-muted sm:text-lg">Explore a fictional Indian marketplace with sample orders and payments from Bengaluru, Hyderabad, and Pune.</p>
         <div className="mt-7 flex flex-wrap justify-center gap-2 sm:gap-3">
           <a href="#sample-question" className="brand-action inline-flex min-h-11 items-center gap-2 rounded-[10px] px-4 text-sm font-semibold"><IconPlayerPlay size={16} aria-hidden="true" /> Try a question</a>
-          <a href="#how-it-works" className={secondaryAction}>See how it works</a>
+          <Link to="/how-it-works" className={secondaryAction}>See how it works</Link>
         </div>
       </div>
     </section>
@@ -239,7 +239,7 @@ export function LandingClosing() {
 
 const footerGroups = [
   { title: "Demo", accent: "from-[#8796c4] to-[#efab64]", links: [["Try a question", "#sample-question"], ["See the calculation", "#sample-calculation"]] },
-  { title: "Guides", accent: "from-[#f4b769] to-[#ea826d]", links: [["How it works", "#how-it-works"], ["System design", "#system-design"], ["Query steps", "#query-steps"]] },
+  { title: "Guides", accent: "from-[#f4b769] to-[#ea826d]", links: [["How it works", "/how-it-works"], ["System design", "/system-design"], ["Query steps", "#query-steps"]] },
   { title: "Explore data", accent: "from-[#e88a71] to-[#9c82bb]", links: [["Follow-up questions", "#follow-up"], ["Browse tables", "#browse-tables"], ["Business definitions", "#business-definitions"]] },
   { title: "Checks", accent: "from-[#af84ac] to-[#788ac6]", links: [["Read-only access", "#read-only"], ["SQL checks", "#query-checks"]] },
   { title: "QueryMind", accent: "from-[#7f94c4] to-[#eaaf75]", links: [["Open workspace", "/chat"], ["About the sample", "#try-querymind"], ["Back to top", "#top"]] },

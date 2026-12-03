@@ -3,16 +3,18 @@ import "@fontsource-variable/jetbrains-mono"
 import "./styles.css"
 import { lazy, StrictMode, Suspense } from "react"
 import { createRoot } from "react-dom/client"
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom"
 import { ChatPage } from "./chat/ChatPage"
 import LandingPage from "./landing/LandingPage"
 import { WorkspaceLayout } from "./layout/WorkspaceLayout"
 
 const DataPage = lazy(() => import("./schema/DataPage"))
+const HowItWorksPage = lazy(() => import("./guides/HowItWorksPage"))
+const SystemDesignPage = lazy(() => import("./guides/SystemDesignPage"))
 
-function LegacySchemaRedirect() {
-  const { search } = useLocation()
-  return <Navigate to={{ pathname: "/data", search }} replace />
+function RedirectTo({ pathname }: { pathname: string }) {
+  const { search, hash } = useLocation()
+  return <Navigate to={{ pathname, search, hash }} replace />
 }
 
 createRoot(document.getElementById("root")!).render(
@@ -21,6 +23,12 @@ createRoot(document.getElementById("root")!).render(
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/querymind" element={<LandingPage />} />
+        <Route element={<Suspense fallback={<p role="status" className="px-7 py-6 text-sm text-muted">Opening guide…</p>}><Outlet /></Suspense>}>
+          <Route path="/how-it-works" element={<HowItWorksPage />} />
+          <Route path="/system-design" element={<SystemDesignPage />} />
+        </Route>
+        <Route path="/querymind/how-it-works" element={<RedirectTo pathname="/how-it-works" />} />
+        <Route path="/querymind/system-design" element={<RedirectTo pathname="/system-design" />} />
         <Route path="/interface" element={<Navigate to="/chat" replace />} />
         <Route element={<WorkspaceLayout />}>
           <Route path="/chat/:chatId?" element={<ChatPage />} />
@@ -32,7 +40,7 @@ createRoot(document.getElementById("root")!).render(
               </Suspense>
             }
           />
-          <Route path="/schema" element={<LegacySchemaRedirect />} />
+          <Route path="/schema" element={<RedirectTo pathname="/data" />} />
         </Route>
         <Route path="*" element={<Navigate to="/chat" replace />} />
       </Routes>
