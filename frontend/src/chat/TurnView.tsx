@@ -1,7 +1,8 @@
 import * as Collapsible from "@radix-ui/react-collapsible"
-import { IconCheck, IconChevronDown, IconCopy, IconLoader2 } from "@tabler/icons-react"
+import { IconCheck, IconChevronDown, IconCopy } from "@tabler/icons-react"
 import { lazy, Suspense, useEffect, useState } from "react"
 import { Link } from "react-router-dom"
+import { ChatProgress } from "../components/QueryLoaders"
 import { BrandMark } from "../layout/Brand"
 import type { QueryTrace, Result, Turn, TurnPerformance } from "./api"
 import { formatColumn, formatValue } from "./format"
@@ -33,9 +34,7 @@ export function TurnView({ turn }: { turn: Turn }) {
             <span className="grid size-7 place-items-center rounded-lg bg-ink text-white"><BrandMark className="size-[18px]" /></span>
             QueryMind
           </p>
-          {status && <p role="status" className="flex items-center gap-1.5 text-xs text-muted">
-            <IconLoader2 size={14} className="text-accent motion-safe:animate-spin" aria-hidden="true" />{status}
-          </p>}
+          {status && <ChatProgress label={status} />}
           {complete && <p role="status" className="flex items-center gap-1.5 text-xs text-muted">
             <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
             {complete.result.truncated ? "Showing first" : "Completed ·"} {complete.result.rows.length} {complete.result.rows.length === 1 ? "row" : "rows"} · {complete.duration_ms} ms
@@ -62,7 +61,7 @@ export function TurnView({ turn }: { turn: Turn }) {
           )}
           {chart && (
             <>
-              <Suspense fallback={<p role="status" className="text-sm text-muted">Loading chart…</p>}>
+              <Suspense fallback={<ChatProgress label="Loading chart…" />}>
                 <ResultChart chart={chart.chart} />
               </Suspense>
               {chart.performance && (

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom"
+import { Dropdown } from "../components/Dropdown"
 import { sampleTables, type SampleTableName } from "./sampleData"
 
 export type SampleDataView = "schema" | "preview" | "definitions"
@@ -9,6 +10,7 @@ const views: { id: SampleDataView; title: string }[] = [
   { id: "definitions", title: "Business definitions" },
 ]
 const tableNames = Object.keys(sampleTables) as SampleTableName[]
+const tableOptions = tableNames.map((name) => ({ value: name, label: sampleTables[name].name }))
 
 export function LandingSampleData({ table, view, onTableChange, onViewChange }: {
   table: SampleTableName
@@ -47,13 +49,10 @@ export function LandingSampleData({ table, view, onTableChange, onViewChange }: 
       )}
       {view === "preview" && (
         <div className="py-4">
-          <label className="flex flex-wrap items-center gap-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
             Table
-            <select value={table} onChange={(event) => onTableChange(event.currentTarget.value as SampleTableName)}
-              className="rounded-md border border-demo-edge bg-white px-2 py-1.5">
-              {tableNames.map((name) => <option key={name} value={name}>{sampleTables[name].name}</option>)}
-            </select>
-          </label>
+            <Dropdown label="Table" value={table} onValueChange={onTableChange} options={tableOptions} />
+          </div>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-[13px]">
               <caption className="sr-only">Sample rows from {table}</caption>

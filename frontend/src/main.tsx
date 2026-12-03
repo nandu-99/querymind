@@ -5,6 +5,7 @@ import { lazy, StrictMode, Suspense } from "react"
 import { createRoot } from "react-dom/client"
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom"
 import { ChatPage } from "./chat/ChatPage"
+import { PageLoader } from "./components/QueryLoaders"
 import LandingPage from "./landing/LandingPage"
 import { WorkspaceLayout } from "./layout/WorkspaceLayout"
 
@@ -23,7 +24,7 @@ createRoot(document.getElementById("root")!).render(
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/querymind" element={<LandingPage />} />
-        <Route element={<Suspense fallback={<p role="status" className="px-7 py-6 text-sm text-muted">Opening guide…</p>}><Outlet /></Suspense>}>
+        <Route element={<Suspense fallback={<PageLoader label="Opening guide…" className="min-h-dvh" />}><Outlet /></Suspense>}>
           <Route path="/how-it-works" element={<HowItWorksPage />} />
           <Route path="/system-design" element={<SystemDesignPage />} />
         </Route>
@@ -35,7 +36,7 @@ createRoot(document.getElementById("root")!).render(
           <Route
             path="/data/:view?"
             element={
-              <Suspense fallback={<p role="status" className="px-7 py-6 text-sm text-muted">Loading schema…</p>}>
+              <Suspense fallback={<PageLoader label="Opening marketplace data…" className="min-h-0 flex-1" />}>
                 <DataPage />
               </Suspense>
             }

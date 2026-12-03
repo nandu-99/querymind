@@ -1,6 +1,8 @@
 import { IconArrowDown, IconArrowUp, IconChevronLeft, IconChevronRight, IconFilter } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router-dom"
+import { Dropdown } from "../components/Dropdown"
+import { PageLoader } from "../components/QueryLoaders"
 import { getTableRows, type RowsPage, type SchemaTable } from "./api"
 
 const control = "h-9 min-w-0 rounded-md border border-edge bg-white px-2.5 text-sm focus-visible:outline-accent"
@@ -65,13 +67,11 @@ export function DataPreview({ table, tables }: { table: SchemaTable; tables: Sch
   return (
     <section aria-label="Marketplace rows" className="min-w-0 overflow-hidden rounded-xl border border-edge bg-white">
       <div className="flex flex-wrap items-end gap-3 border-b border-edge px-3 py-3 sm:px-4">
-        <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-muted">
+        <div className="flex min-w-0 flex-col gap-1 text-xs font-medium text-muted">
           Table
-          <select value={table.name} onChange={(event) => setParams({ table: event.currentTarget.value })}
-            className={`${control} font-mono text-ink`}>
-            {tables.map((entry) => <option key={entry.name}>{entry.name}</option>)}
-          </select>
-        </label>
+          <Dropdown label="Table" value={table.name} onValueChange={(name) => setParams({ table: name })}
+            options={tables.map(({ name }) => ({ value: name, label: name }))} className="font-mono" />
+        </div>
         <FilterForm key={JSON.stringify([filterColumn, filterValue])} table={table} column={filterColumn}
           value={filterValue} onApply={(column, value) => update({ filter_column: column, filter_value: value, page: "" })} />
         {data && <p role="status" className="pb-2 text-sm text-muted tabular-nums sm:ml-auto">
@@ -80,7 +80,7 @@ export function DataPreview({ table, tables }: { table: SchemaTable; tables: Sch
         </p>}
       </div>
 
-      {!data && !error && <p role="status" className="p-4 text-sm text-muted">Loading rows…</p>}
+      {!data && !error && <PageLoader label="Loading rows…" className="min-h-40" />}
       {error && (
         <div className="flex flex-wrap items-center gap-3 p-4 text-sm">
           <p role="alert" className="text-error">{error}</p>
@@ -164,13 +164,11 @@ function FilterForm({ table, column, value, onApply }: {
       event.preventDefault()
       if (draftValue.trim()) onApply(draftColumn, draftValue.trim())
     }}>
-      <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-muted">
+      <div className="flex min-w-0 flex-col gap-1 text-xs font-medium text-muted">
         Filter column
-        <select value={draftColumn} onChange={(event) => setDraftColumn(event.currentTarget.value)}
-          className={`${control} font-mono text-ink`}>
-          {table.columns.map((entry) => <option key={entry.name}>{entry.name}</option>)}
-        </select>
-      </label>
+        <Dropdown label="Filter column" value={draftColumn} onValueChange={setDraftColumn}
+          options={table.columns.map(({ name }) => ({ value: name, label: name }))} className="font-mono" />
+      </div>
       <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-muted">
         {contains ? "Contains" : "Equals"}
         <input value={draftValue} onChange={(event) => setDraftValue(event.currentTarget.value)} maxLength={256}

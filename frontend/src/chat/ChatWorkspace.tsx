@@ -1,6 +1,7 @@
 import { IconArrowRight, IconArrowUp, IconChartBar, IconPackage, IconWallet } from "@tabler/icons-react"
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { PageLoader } from "../components/QueryLoaders"
 import { getSchema } from "../schema/api"
 import { BrandMark } from "../layout/Brand"
 import { createChat, getChat, statusAfter, submitTurn, subscribeToTurn, type Turn } from "./api"
@@ -197,7 +198,7 @@ export function ChatWorkspace({ chatId, initialQuestion, onSubmitted }: {
           </section>
         ) : (
           <div className="mx-auto w-full max-w-[51rem] space-y-7 px-4 py-6 sm:space-y-8 sm:px-7 sm:py-8">
-            {loadState === "loading" && <p role="status" className="text-sm text-muted">Loading conversation…</p>}
+            {loadState === "loading" && <PageLoader label="Loading conversation…" className="min-h-44" />}
             {loadState === "failed" && (
               <p role="alert" className="text-sm text-error">
                 Could not load this conversation. <button onClick={reloadChat} className="underline">Try again</button>

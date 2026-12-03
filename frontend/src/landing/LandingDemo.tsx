@@ -5,6 +5,7 @@ import {
 } from "@tabler/icons-react"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Link } from "react-router-dom"
+import { ChatProgress } from "../components/QueryLoaders"
 import { BrandMark } from "../layout/Brand"
 import { LandingSampleData, type SampleDataView } from "./LandingSampleData"
 import { formatSampleValue, samples, type Sample, type SampleTableName } from "./sampleData"
@@ -22,17 +23,6 @@ type Progress = { kind: keyof typeof samplePlans; step: number }
 
 function normalizeQuestion(question: string) {
   return question.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/\s+/g, " ")
-}
-
-function SampleProgress({ label }: { label: string }) {
-  return (
-    <p role="status" className="flex min-h-7 items-center gap-2.5 text-sm text-muted">
-      <span aria-hidden="true" className="inline-flex gap-1 rounded-full bg-accent-soft p-2">
-        {[0, 120, 240].map((delay) => <span key={delay} className="sample-dot size-1.5 rounded-full bg-accent" style={{ animationDelay: `${delay}ms` }} />)}
-      </span>
-      {label}
-    </p>
-  )
 }
 
 function SampleResults({ sample, compact = false }: { sample: Sample; compact?: boolean }) {
@@ -158,7 +148,7 @@ function SamplePhone({ sample, chart, progress }: { sample: Sample | null; chart
                 <p className="ml-auto max-w-[92%] rounded-lg bg-demo-panel px-2 py-1.5 text-[10px] leading-snug xl:px-2.5 xl:py-2 xl:text-[11px]">
                   {progress?.kind === "chart" ? chartPrompt : sample.question}
                 </p>
-                {progress ? <p className="text-[10px] text-demo-muted">{samplePlans[progress.kind][progress.step].label}</p> : (
+                {progress ? <ChatProgress label={samplePlans[progress.kind][progress.step].label} compact /> : (
                   <>
                     <p className="flex items-center gap-1.5 text-[9px] text-demo-muted xl:text-[10px]"><span className="size-1 rounded-full bg-success" /> Completed · {sample.rows.length} rows</p>
                     <p className="hidden text-[11px] leading-relaxed xl:block">{sample.answer}</p>
@@ -320,7 +310,7 @@ export function LandingDemo() {
                     {sample ? (
                       <div className="mx-auto w-full max-w-[46rem] flex-1 space-y-3.5 px-4 pt-5 pb-3 sm:px-6">
                         <p className="ml-auto w-fit max-w-[92%] rounded-xl bg-demo-panel px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[85%]">{sample.question}</p>
-                        {answerPending ? <SampleProgress label={progressLabel} /> : (
+                        {answerPending ? <ChatProgress label={progressLabel} /> : (
                           <>
                             <p className="flex items-center gap-2 text-xs text-demo-muted"><span className="size-1.5 rounded-full bg-success" aria-hidden="true" /> Completed · {sample.rows.length} rows</p>
                             <p className="text-sm leading-relaxed">{sample.answer}</p>
@@ -329,7 +319,7 @@ export function LandingDemo() {
                             {chart && (
                               <>
                                 <p className="ml-auto w-fit max-w-[92%] rounded-xl bg-demo-panel px-3.5 py-2.5 text-sm">{chartPrompt}</p>
-                                {progress ? <SampleProgress label={progressLabel} /> : <SampleChart sample={sample} />}
+                                {progress ? <ChatProgress label={progressLabel} /> : <SampleChart sample={sample} />}
                               </>
                             )}
                             <div className="flex flex-wrap items-center justify-between gap-2">

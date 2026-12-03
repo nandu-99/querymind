@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom"
+import { PageLoader } from "../components/QueryLoaders"
 import { getSchema, type SchemaDocument } from "./api"
 import { BusinessDefinitions } from "./BusinessDefinitions"
 import { DataPreview } from "./DataPreview"
@@ -51,7 +52,7 @@ export default function DataPage() {
             aria-current={definitions ? "page" : undefined}>Business definitions</Link>
         </nav>
         {definitions && <BusinessDefinitions availableTables={schema?.tables.map((entry) => entry.name) ?? []} />}
-        {!definitions && !schema && !error && <p role="status" className="text-sm text-muted">Loading tables…</p>}
+        {!definitions && !schema && !error && <PageLoader label="Loading tables…" className="min-h-48" />}
         {!definitions && error && (
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <p role="alert" className="text-error">{error}</p>

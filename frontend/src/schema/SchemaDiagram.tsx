@@ -3,6 +3,7 @@ import {
   Controls, Handle, MarkerType, Position, ReactFlow,
   type Edge, type Node, type NodeProps,
 } from "@xyflow/react"
+import { Dropdown } from "../components/Dropdown"
 import type { SchemaDocument, SchemaTable } from "./api"
 
 type TableNode = Node<{ table: SchemaTable; active: boolean; select: (name: string) => void }, "table">
@@ -103,9 +104,13 @@ export function SchemaDiagram({ schema, selected, onSelect }: {
 
   return (
     <section aria-label="Relationship diagram" className="flex min-w-0 flex-col bg-paper">
-      <div className="flex items-center justify-between gap-2 border-b border-edge px-4 py-3">
-        <h2 className="text-sm font-medium">Relationships</h2>
-        <span className="text-xs text-muted">{edges.length} {edges.length === 1 ? "foreign key" : "foreign keys"}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-edge px-4 py-3">
+        <div>
+          <h2 className="text-sm font-medium">Relationships</h2>
+          <p className="mt-1 text-xs text-muted">{edges.length} {edges.length === 1 ? "foreign key" : "foreign keys"}</p>
+        </div>
+        <Dropdown label="Go to table" value={selected} onValueChange={onSelect}
+          options={schema.tables.map(({ name }) => ({ value: name, label: name }))} className="w-42 font-mono" />
       </div>
       <div className="h-[25rem] min-w-0 xl:h-[34rem]">
         <ReactFlow

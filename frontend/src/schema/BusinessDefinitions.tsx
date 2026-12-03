@@ -2,6 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog"
 import { IconPencil, IconPlus, IconSearch, IconX } from "@tabler/icons-react"
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react"
 import { Link, useSearchParams } from "react-router-dom"
+import { PageLoader } from "../components/QueryLoaders"
 import { ensureSession, signInAsOwner } from "../lib/session"
 import { listDefinitions, saveDefinition, type BusinessDefinition, type DefinitionFields } from "./definitionsApi"
 
@@ -80,7 +81,7 @@ export function BusinessDefinitions({ availableTables }: { availableTables: stri
         </div>}
       </div>
 
-      {!definitions && !loadError && <p role="status" className="text-sm text-muted">Loading definitions…</p>}
+      {!definitions && !loadError && <PageLoader label="Loading definitions…" className="min-h-40" />}
       {loadError && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <p role="alert" className="text-error">{loadError}</p>
