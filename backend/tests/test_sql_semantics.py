@@ -1,5 +1,6 @@
 import unittest
 
+from querymind.benchmark import read_suite
 from querymind.sql_policy import validate_sql
 from querymind.sql_semantics import (
     CURRENCY_PRECISION_HINT,
@@ -55,3 +56,11 @@ class SQLSemanticTests(unittest.TestCase):
         self.assertEqual(check(sql, "Round the total to two decimals."), CURRENCY_PRECISION_HINT)
         self.assertIsNone(check(sql, "What was the captured amount rounded to the nearest rupee?"))
         self.assertIsNone(check("SELECT round(sum(p.amount_inr), 2) FROM marketplace.payments p"))
+
+    def test_benchmark_references_pass_semantic_checks(self):
+        for suite in ("benchmark", "reliability"):
+            cases, references, _ = read_suite(suite)
+            for case in cases:
+                if case.id in references:
+                    with self.subTest(case=case.id):
+                        self.assertIsNone(check(references[case.id], case.question))

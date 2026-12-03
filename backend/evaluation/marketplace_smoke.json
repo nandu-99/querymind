@@ -1,0 +1,49 @@
+[
+  {
+    "id": "electronics_payments",
+    "question": "How much did customers pay for orders containing electronics, by delivery city? Return city and captured amount in INR.",
+    "reference": "electronics_payments_by_city.sql",
+    "numeric_columns": [1],
+    "rows": [["Bengaluru", "9098.00"], ["Hyderabad", "6497.00"], ["Pune", "4399.00"]]
+  },
+  {
+    "id": "delivered_by_city",
+    "question": "How many orders were delivered in each city? Return delivery city and delivered order count.",
+    "reference": "delivered_orders_by_city.sql",
+    "numeric_columns": [1],
+    "rows": [["Bengaluru", 8], ["Hyderabad", 7], ["Pune", 7]]
+  },
+  {
+    "id": "split_payments",
+    "question": "For each order with at least two captured payment records, return the order ID and total captured amount in INR.",
+    "reference": "split_captured_payments.sql",
+    "numeric_columns": [0, 1],
+    "rows": [[1, "2000.00"], [8, "2850.00"]]
+  },
+  {
+    "id": "failed_then_captured",
+    "question": "How many distinct orders had a failed payment attempt followed later by a captured payment? Return one count.",
+    "reference": "recovered_payment_orders.sql",
+    "numeric_columns": [0],
+    "rows": [[1]]
+  },
+  {
+    "id": "repeat_customers",
+    "question": "Which customers had at least four delivered orders? Return customer ID and delivered order count.",
+    "reference": "repeat_customers.sql",
+    "numeric_columns": [0, 1],
+    "rows": [[1, 5]]
+  },
+  {
+    "id": "merchandise_by_category",
+    "question": "For delivered orders, what was total merchandise value by product category? Return category and merchandise value in INR.",
+    "reference": "delivered_merchandise_by_category.sql",
+    "numeric_columns": [1],
+    "rows": [["Apparel", "2547.00"], ["Electronics", "19394.00"], ["Home and Kitchen", "3799.00"], ["Stationery", "1249.00"]]
+  },
+  {
+    "id": "allocation_clarification",
+    "question": "On orders containing both electronics and other products, how much of the captured payment was attributable only to the electronics items?",
+    "expected_event": "clarification"
+  }
+]

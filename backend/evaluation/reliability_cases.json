@@ -1,0 +1,54 @@
+[
+  {
+    "id": "local_day",
+    "group": "date_boundaries",
+    "question": "How many delivered orders were placed on November 1, 2025 in the Asia/Kolkata reporting date? Return one count."
+  },
+  {
+    "id": "local_midnight",
+    "group": "date_boundaries",
+    "question": "Compare how many orders were placed in the six hours immediately before and the six hours immediately after midnight at the start of June 1, 2026 in India. Include all order statuses. Return one row with the before count followed by the after count."
+  },
+  {
+    "id": "capture_day",
+    "group": "date_boundaries",
+    "question": "How many COD payments were captured on April 30 and May 1, 2026 in India? Group by the local capture date. Return the calendar date (YYYY-MM-DD) and number of captures."
+  },
+  {
+    "id": "city_category_units",
+    "group": "city_and_category",
+    "question": "How many Beauty units were on delivered orders sent to Lucknow in March 2026, based on the order placement date? Return one count of units."
+  },
+  {
+    "id": "two_cities_merchandise",
+    "group": "city_and_category",
+    "question": "Compare Home and Kitchen merchandise value on delivered orders sent to Jaipur and New Delhi. Use item prices at purchase. Return delivery city and total merchandise value in INR to the paise."
+  },
+  {
+    "id": "either_category_captures",
+    "group": "mixed_order_payments",
+    "question": "How much was captured on whole orders containing Books or Beauty or both, regardless of order status? Count each capture once. Return one exact amount in INR including paise."
+  },
+  {
+    "id": "both_categories_captures",
+    "group": "mixed_order_payments",
+    "question": "For delivered orders to Kochi that include both Stationery and Grocery, what was the total captured across the whole orders? Count each captured payment once and return one exact amount in INR."
+  },
+  {
+    "id": "split_captures_multiple_lines",
+    "group": "mixed_order_payments",
+    "question": "How much was captured on orders with at least two separate captured payments and at least two order lines? Count each capture once and return one exact amount in INR."
+  },
+  {
+    "id": "missing_allocation_rule",
+    "group": "clarification",
+    "question": "How much of the captured money from mixed-category orders delivered to Ahmedabad belongs to Beauty items?",
+    "expected_event": "clarification"
+  },
+  {
+    "id": "missing_performance_metric",
+    "group": "clarification",
+    "question": "Which delivery city performed better in March 2026, Kochi or New Delhi?",
+    "expected_event": "clarification"
+  }
+]

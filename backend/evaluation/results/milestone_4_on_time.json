@@ -1,0 +1,283 @@
+{
+  "metadata": {
+    "model": "openai/gpt-oss-20b",
+    "reasoning_effort": "low",
+    "suite_sha256": "f611539eb275147a1f17f263e90ff29d5548123a1aaa0d3a5dd65c8228832bef",
+    "expected_sha256": "92c149c4fcd183d855e5d5555ba2303fc3d83df336d8f856b26c158b3dfc6570",
+    "snapshots": [
+      "1729",
+      "2718"
+    ],
+    "total_cases": 3,
+    "variants": [
+      "querymind"
+    ],
+    "glossary_sha256": "4da8e8ff158ba10b97345af57a8d0f6ab6ff8a9c046cb1e8e5c85e879018d569"
+  },
+  "expected": {
+    "on_time_direct": {
+      "1729": {
+        "columns": [
+          "city",
+          "round"
+        ],
+        "rows": [
+          [
+            "Kochi",
+            "73.10"
+          ],
+          [
+            "New Delhi",
+            "78.22"
+          ]
+        ],
+        "truncated": false
+      },
+      "2718": {
+        "columns": [
+          "city",
+          "round"
+        ],
+        "rows": [
+          [
+            "Kochi",
+            "69.79"
+          ],
+          [
+            "New Delhi",
+            "75.96"
+          ]
+        ],
+        "truncated": false
+      }
+    },
+    "on_time_reply": {
+      "1729": {
+        "columns": [
+          "city",
+          "round"
+        ],
+        "rows": [
+          [
+            "Kochi",
+            "73.10"
+          ],
+          [
+            "New Delhi",
+            "78.22"
+          ]
+        ],
+        "truncated": false
+      },
+      "2718": {
+        "columns": [
+          "city",
+          "round"
+        ],
+        "rows": [
+          [
+            "Kochi",
+            "69.79"
+          ],
+          [
+            "New Delhi",
+            "75.96"
+          ]
+        ],
+        "truncated": false
+      }
+    }
+  },
+  "runs": {
+    "on_time_direct": {
+      "querymind": {
+        "usage": {
+          "requests": 2,
+          "prompt_tokens": 1687,
+          "completion_tokens": 387,
+          "rate_limits": 0,
+          "tool_requests": 1,
+          "tool_prompt_tokens": 326,
+          "tool_completion_tokens": 59
+        },
+        "snapshots": {
+          "1729": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 1514,
+            "database_ms": 43,
+            "repairs": 0,
+            "sql": [
+              "SELECT\n    a.city,\n    ROUND(\n        100.0 * SUM(CASE WHEN s.delivered_at <= s.promised_delivery_at THEN 1 ELSE 0 END)::numeric\n        /\n        NULLIF(SUM(CASE WHEN s.delivered_at IS NOT NULL THEN 1 ELSE 0 END), 0),\n        2\n    ) AS on_time_delivery_rate_pct\nFROM marketplace.shipments s\nJOIN marketplace.orders o ON s.order_id = o.id\nJOIN marketplace.addresses a ON o.delivery_address_id = a.id\nWHERE s.status = 'delivered'\n  AND s.delivered_at >= DATE '2026-03-01'\n  AND s.delivered_at < DATE '2026-04-01'\n  AND a.city IN ('Kochi', 'New Delhi')\nGROUP BY a.city\nORDER BY a.city;"
+            ],
+            "actual": {
+              "columns": [
+                "city",
+                "on_time_delivery_rate_pct"
+              ],
+              "rows": [
+                [
+                  "Kochi",
+                  "73.10"
+                ],
+                [
+                  "New Delhi",
+                  "78.22"
+                ]
+              ],
+              "truncated": false
+            },
+            "metric": {
+              "id": "on_time_delivery_rate",
+              "name": "On-time delivery rate",
+              "version": 1
+            }
+          },
+          "2718": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 1469,
+            "database_ms": 22,
+            "repairs": 0,
+            "sql": [
+              "SELECT\n    a.city,\n    ROUND(\n        100.0 * SUM(CASE WHEN s.delivered_at <= s.promised_delivery_at THEN 1 ELSE 0 END)::numeric\n        /\n        NULLIF(SUM(CASE WHEN s.delivered_at IS NOT NULL THEN 1 ELSE 0 END), 0),\n        2\n    ) AS on_time_delivery_rate_pct\nFROM marketplace.shipments s\nJOIN marketplace.orders o ON s.order_id = o.id\nJOIN marketplace.addresses a ON o.delivery_address_id = a.id\nWHERE s.status = 'delivered'\n  AND s.delivered_at >= DATE '2026-03-01'\n  AND s.delivered_at < DATE '2026-04-01'\n  AND a.city IN ('Kochi', 'New Delhi')\nGROUP BY a.city\nORDER BY a.city;"
+            ],
+            "actual": {
+              "columns": [
+                "city",
+                "on_time_delivery_rate_pct"
+              ],
+              "rows": [
+                [
+                  "Kochi",
+                  "69.79"
+                ],
+                [
+                  "New Delhi",
+                  "75.96"
+                ]
+              ],
+              "truncated": false
+            },
+            "metric": {
+              "id": "on_time_delivery_rate",
+              "name": "On-time delivery rate",
+              "version": 1
+            }
+          }
+        }
+      }
+    },
+    "on_time_ambiguous": {
+      "querymind": {
+        "usage": {
+          "requests": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "rate_limits": 0
+        },
+        "snapshots": {
+          "1729": {
+            "outcome": "correct",
+            "terminal": "clarification",
+            "turn_ms": 0,
+            "database_ms": null,
+            "repairs": 0,
+            "sql": [],
+            "actual": "Should I compare by delivered order count, on-time delivery rate, or captured revenue?",
+            "metric": null
+          },
+          "2718": {
+            "outcome": "correct",
+            "terminal": "clarification",
+            "turn_ms": 0,
+            "database_ms": null,
+            "repairs": 0,
+            "sql": [],
+            "actual": "Should I compare by delivered order count, on-time delivery rate, or captured revenue?",
+            "metric": null
+          }
+        }
+      }
+    },
+    "on_time_reply": {
+      "querymind": {
+        "usage": {
+          "requests": 2,
+          "prompt_tokens": 1701,
+          "completion_tokens": 364,
+          "rate_limits": 0,
+          "tool_requests": 1,
+          "tool_prompt_tokens": 333,
+          "tool_completion_tokens": 43
+        },
+        "snapshots": {
+          "1729": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 1374,
+            "database_ms": 40,
+            "repairs": 0,
+            "sql": [
+              "WITH shipped AS (\n  SELECT s.id AS shipment_id,\n         s.delivered_at,\n         s.promised_delivery_at,\n         a.city\n  FROM marketplace.shipments s\n  JOIN marketplace.orders o ON s.order_id = o.id\n  JOIN marketplace.addresses a ON o.delivery_address_id = a.id\n  WHERE s.status = 'delivered'\n    AND s.delivered_at >= DATE '2026-03-01'\n    AND s.delivered_at < DATE '2026-04-01'\n    AND a.city IN ('Kochi', 'New Delhi')\n)\nSELECT\n  city,\n  ROUND(\n    100.0 * SUM(CASE WHEN delivered_at <= promised_delivery_at THEN 1 ELSE 0 END) / NULLIF(COUNT(*),0)::numeric,\n    2\n  ) AS on_time_delivery_rate_pct\nFROM shipped\nGROUP BY city;"
+            ],
+            "actual": {
+              "columns": [
+                "city",
+                "on_time_delivery_rate_pct"
+              ],
+              "rows": [
+                [
+                  "Kochi",
+                  "73.10"
+                ],
+                [
+                  "New Delhi",
+                  "78.22"
+                ]
+              ],
+              "truncated": false
+            },
+            "metric": {
+              "id": "on_time_delivery_rate",
+              "name": "On-time delivery rate",
+              "version": 1
+            }
+          },
+          "2718": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 1347,
+            "database_ms": 22,
+            "repairs": 0,
+            "sql": [
+              "WITH shipped AS (\n  SELECT s.id AS shipment_id,\n         s.delivered_at,\n         s.promised_delivery_at,\n         a.city\n  FROM marketplace.shipments s\n  JOIN marketplace.orders o ON s.order_id = o.id\n  JOIN marketplace.addresses a ON o.delivery_address_id = a.id\n  WHERE s.status = 'delivered'\n    AND s.delivered_at >= DATE '2026-03-01'\n    AND s.delivered_at < DATE '2026-04-01'\n    AND a.city IN ('Kochi', 'New Delhi')\n)\nSELECT\n  city,\n  ROUND(\n    100.0 * SUM(CASE WHEN delivered_at <= promised_delivery_at THEN 1 ELSE 0 END) / NULLIF(COUNT(*),0)::numeric,\n    2\n  ) AS on_time_delivery_rate_pct\nFROM shipped\nGROUP BY city;"
+            ],
+            "actual": {
+              "columns": [
+                "city",
+                "on_time_delivery_rate_pct"
+              ],
+              "rows": [
+                [
+                  "Kochi",
+                  "69.79"
+                ],
+                [
+                  "New Delhi",
+                  "75.96"
+                ]
+              ],
+              "truncated": false
+            },
+            "metric": {
+              "id": "on_time_delivery_rate",
+              "name": "On-time delivery rate",
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

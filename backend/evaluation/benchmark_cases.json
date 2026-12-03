@@ -1,0 +1,314 @@
+[
+  {
+    "id": "orders_01",
+    "group": "orders",
+    "question": "How many orders were still open in each delivery state? Treat placed as open. Return state and count."
+  },
+  {
+    "id": "orders_02",
+    "group": "orders",
+    "question": "How many distinct customers had a delivered order going to Pune between April 1 and July 1, 2026 (July 1 excluded)? Return one count."
+  },
+  {
+    "id": "orders_03",
+    "group": "orders",
+    "question": "How many registered customers never placed any order? Return a single count."
+  },
+  {
+    "id": "orders_04",
+    "group": "orders",
+    "question": "By delivery city, how many customers had at least two delivered orders to that same city? Return city and customer count."
+  },
+  {
+    "id": "orders_05",
+    "group": "orders",
+    "question": "How many customers placed their first ever order during January 2025? Include orders of any status. Return one count."
+  },
+  {
+    "id": "orders_06",
+    "group": "orders",
+    "question": "How many customers have delivered orders going to at least two different delivery states? Return a single count."
+  },
+  {
+    "id": "orders_07",
+    "group": "orders",
+    "question": "For orders placed October through December 2025, what percentage were cancelled in each delivery state? Return state and percentage rounded to two decimal places."
+  },
+  {
+    "id": "orders_08",
+    "group": "orders",
+    "question": "How many distinct customers placed an order but had zero delivered orders? Return one count."
+  },
+  {
+    "id": "items_01",
+    "group": "items",
+    "question": "What was the average merchandise value per delivered order placed in February 2026? Return one value in INR rounded to two decimals."
+  },
+  {
+    "id": "items_02",
+    "group": "items",
+    "question": "On delivered orders, list the five top SKUs by quantity sold. Return SKU and total units, breaking ties by SKU ascending."
+  },
+  {
+    "id": "items_03",
+    "group": "items",
+    "question": "How many delivered orders contained both Electronics and Apparel? Return one order count."
+  },
+  {
+    "id": "items_04",
+    "group": "items",
+    "question": "How many Grocery units were purchased on May 2026 orders ultimately delivered to Chennai? Return one unit count."
+  },
+  {
+    "id": "items_05",
+    "group": "items",
+    "question": "For orders placed in the first quarter of 2026 that were delivered, return product category and the number of distinct SKUs sold in that category."
+  },
+  {
+    "id": "items_06",
+    "group": "items",
+    "question": "For delivered orders to Mumbai placed in January 2026, return product category and total item merchandise value in INR."
+  },
+  {
+    "id": "items_07",
+    "group": "items",
+    "question": "What percentage of delivered orders had at least four units in total across their lines? Return one percentage rounded to two decimals."
+  },
+  {
+    "id": "items_08",
+    "group": "items",
+    "question": "How many different delivered orders included a line with quantity above one in each category? Return category and distinct order count."
+  },
+  {
+    "id": "payments_01",
+    "group": "payments",
+    "question": "By payment method, what amount was captured in December 2025? Return method and captured amount in INR."
+  },
+  {
+    "id": "payments_02",
+    "group": "payments",
+    "question": "How many Mumbai delivery orders had a failed attempt followed by a later captured payment? Count each order once."
+  },
+  {
+    "id": "payments_03",
+    "group": "payments",
+    "question": "In April 2026, how many payment records were attempted by each method and status? Return method, status, then count."
+  },
+  {
+    "id": "payments_04",
+    "group": "payments",
+    "question": "How many orders had captures through at least two different payment methods, with a combined captured amount above ₹5,000? Return one count."
+  },
+  {
+    "id": "payments_05",
+    "group": "payments",
+    "question": "By delivery city, what percentage of orders with any capture had a COD capture? Count distinct orders. Return city and percentage rounded to two decimals."
+  },
+  {
+    "id": "payments_06",
+    "group": "payments",
+    "question": "What was the average time in hours from order placement to COD capture for COD payments captured in June 2026? Return hours rounded to two decimals."
+  },
+  {
+    "id": "payments_07",
+    "group": "payments",
+    "question": "How much was captured on whole orders containing both Grocery and Books? Include each captured payment once. Return one INR amount."
+  },
+  {
+    "id": "payments_08",
+    "group": "payments",
+    "question": "How many distinct orders with only failed payment records had no pending or captured record? Return one order count."
+  },
+  {
+    "id": "shipments_01",
+    "group": "shipments",
+    "question": "For shipments delivered in May 2026, return delivery state and the percentage arriving late. Round the percentage to two decimals."
+  },
+  {
+    "id": "shipments_02",
+    "group": "shipments",
+    "question": "By city, how many delivered orders were split across multiple delivered shipments? Return city and order count."
+  },
+  {
+    "id": "shipments_03",
+    "group": "shipments",
+    "question": "Of delivered orders going to Kochi, what percentage had at least one shipment arrive late? Return one order-level percentage rounded to two decimals."
+  },
+  {
+    "id": "shipments_04",
+    "group": "shipments",
+    "question": "How many distinct order lines were split across two or more shipments for delivered orders? Return one count of order lines."
+  },
+  {
+    "id": "shipments_05",
+    "group": "shipments",
+    "question": "For open orders, list the shipment statuses and their shipment counts. Treat placed orders as open. Return status and count."
+  },
+  {
+    "id": "shipments_06",
+    "group": "shipments",
+    "question": "What was the average time in hours between shipping and delivery for delivered shipments arriving in New Delhi in June 2026? Round to two decimals."
+  },
+  {
+    "id": "shipments_07",
+    "group": "shipments",
+    "question": "How many units in the Beauty category were carried in late delivered shipments to Bengaluru? Return one unit count."
+  },
+  {
+    "id": "shipments_08",
+    "group": "shipments",
+    "question": "How many delivered orders had exactly two shipments and both arrived on or before their promise? Return one order count."
+  },
+  {
+    "id": "returns_01",
+    "group": "returns_refunds",
+    "question": "For orders placed in April 2026, what percentage of delivered orders received at least one return in each delivery city? Return city and the percentage rounded to two decimals."
+  },
+  {
+    "id": "returns_02",
+    "group": "returns_refunds",
+    "question": "What percentage of all delivered Electronics units were received back as returns? Return one percentage rounded to two decimals."
+  },
+  {
+    "id": "returns_03",
+    "group": "returns_refunds",
+    "question": "How many June 2026 return requests had no refund issued against them? Use the request date and include all return statuses. Return one count."
+  },
+  {
+    "id": "returns_04",
+    "group": "returns_refunds",
+    "question": "How much was refunded to each original payment method in March 2026? Return payment method and issued refund amount in INR."
+  },
+  {
+    "id": "returns_05",
+    "group": "returns_refunds",
+    "question": "How many returns were refunded across captures from more than one payment method? Return one return count."
+  },
+  {
+    "id": "returns_06",
+    "group": "returns_refunds",
+    "question": "What was the net cash collected in November 2025? Count captures and issued refunds occurring in November, regardless of the order date. Return net amount in INR."
+  },
+  {
+    "id": "returns_07",
+    "group": "returns_refunds",
+    "question": "For orders placed in the first quarter of 2026 going to Pune, what percentage of captured value was ultimately refunded? Return one percentage rounded to two decimals."
+  },
+  {
+    "id": "returns_08",
+    "group": "returns_refunds",
+    "question": "How much merchandise value was received back in return items by return reason, before considering whether a refund was issued? Return reason and INR value."
+  },
+  {
+    "id": "time_01",
+    "group": "time_cohorts",
+    "question": "By delivery city, compare the number of delivered orders placed in January and February 2026. Return city, January order count, February order count."
+  },
+  {
+    "id": "time_02",
+    "group": "time_cohorts",
+    "question": "Of customers who signed up in October 2025, how many placed at least one order during the seven days starting at their signup time? Return one count."
+  },
+  {
+    "id": "time_03",
+    "group": "time_cohorts",
+    "question": "How much was captured in January 2026 for orders placed in December 2025? Return one INR amount."
+  },
+  {
+    "id": "time_04",
+    "group": "time_cohorts",
+    "question": "How many delivered shipments arrived during April 2026 for orders that were placed in March 2026? Return one shipment count."
+  },
+  {
+    "id": "time_05",
+    "group": "time_cohorts",
+    "question": "By delivery city, return the received return request count for requests made in the first quarter of 2026, using the request date."
+  },
+  {
+    "id": "time_06",
+    "group": "time_cohorts",
+    "question": "Among customers who had a delivered order in the first quarter of 2025, how many also had a delivered order in the second quarter of 2025? Use purchase dates. Return one count."
+  },
+  {
+    "id": "time_07",
+    "group": "time_cohorts",
+    "question": "How much was refunded in July 2026 for orders placed in June 2026 and delivered to Hyderabad? Return one INR amount."
+  },
+  {
+    "id": "time_08",
+    "group": "time_cohorts",
+    "question": "By product category, compare merchandise value on delivered orders placed in October and November 2025. Return category, October value, then November value in INR."
+  },
+  {
+    "id": "followup_01",
+    "group": "followups",
+    "question": "What about Jaipur instead? Return the same single count.",
+    "previous_question": "How many orders were delivered to Kolkata among orders placed in January 2026? Return one order count."
+  },
+  {
+    "id": "followup_02",
+    "group": "followups",
+    "question": "Break that amount down by payment method. Return method and amount in INR.",
+    "previous_question": "How much was captured during February 2026 on orders going to Bengaluru?"
+  },
+  {
+    "id": "followup_03",
+    "group": "followups",
+    "question": "How many of those orders had more than one shipment? Return just the order count.",
+    "previous_question": "List delivered orders to Pune placed in May 2026."
+  },
+  {
+    "id": "followup_04",
+    "group": "followups",
+    "question": "Use the same period, but switch the product category to Stationery. Return the single INR total.",
+    "previous_question": "What was the merchandise value of Books on delivered orders placed in November 2025?"
+  },
+  {
+    "id": "followup_05",
+    "group": "followups",
+    "question": "For those same orders, how much has actually been refunded across all dates? Return one INR amount.",
+    "previous_question": "How many delivered orders went to Guwahati and were placed in the first quarter of 2026?"
+  },
+  {
+    "id": "followup_06",
+    "group": "followups",
+    "question": "Now count just the shipments that arrived late, keeping the same city and time range. Return one count.",
+    "previous_question": "How many shipments were delivered to Ahmedabad in November 2025, using actual delivery dates?"
+  },
+  {
+    "id": "clarify_01",
+    "group": "clarification",
+    "question": "Which of our products had the highest profit margin in 2025?",
+    "expected_event": "clarification"
+  },
+  {
+    "id": "clarify_02",
+    "group": "clarification",
+    "question": "What was the checkout conversion rate by city in February 2026?",
+    "expected_event": "clarification"
+  },
+  {
+    "id": "clarify_03",
+    "group": "clarification",
+    "question": "Which carrier delivered our Electronics orders the fastest?",
+    "expected_event": "clarification"
+  },
+  {
+    "id": "clarify_04",
+    "group": "clarification",
+    "question": "How much of Mumbai's refund total was for the original shipping charges?",
+    "expected_event": "clarification"
+  },
+  {
+    "id": "clarify_05",
+    "group": "clarification",
+    "question": "Which marketing campaign generated the highest incremental sales in December 2025?",
+    "expected_event": "clarification"
+  },
+  {
+    "id": "clarify_06",
+    "group": "clarification",
+    "question": "Of net collected cash on mixed Electronics and Apparel orders, how much cash belongs just to Apparel?",
+    "expected_event": "clarification"
+  }
+]

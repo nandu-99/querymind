@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
 
+from querymind.benchmark import read_suite
 from querymind.query_trace import query_trace
 from querymind.sql_policy import validate_sql
 
@@ -46,3 +47,10 @@ class QueryTraceTests(unittest.TestCase):
         for reference in references.glob("*.sql"):
             with self.subTest(name=reference.name):
                 self.assertTrue(query_trace(validate_sql(reference.read_text()), 1, None)["tables"])
+
+    def test_benchmark_references_can_generate_a_trace(self):
+        for suite in ("benchmark", "reliability", "on_time"):
+            _, references, _ = read_suite(suite)
+            for name, reference in references.items():
+                with self.subTest(suite=suite, name=name):
+                    self.assertTrue(query_trace(validate_sql(reference), 1, None)["tables"])

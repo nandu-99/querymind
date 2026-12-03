@@ -1,0 +1,796 @@
+{
+  "metadata": {
+    "model": "openai/gpt-oss-20b",
+    "reasoning_effort": "low",
+    "suite_sha256": "aef3bc63839f6214a055cded71db7e33994d2ebb6856f5c16aec206c1598379e",
+    "expected_sha256": "5a39de9a48ca1014a53112efd90266838904e2a76cd338678f42d856c285cb3b",
+    "snapshots": [
+      "1729",
+      "2718"
+    ],
+    "total_cases": 10,
+    "variants": [
+      "querymind"
+    ]
+  },
+  "expected": {
+    "local_day": {
+      "1729": {
+        "columns": [
+          "count"
+        ],
+        "rows": [
+          [
+            244
+          ]
+        ],
+        "truncated": false
+      },
+      "2718": {
+        "columns": [
+          "count"
+        ],
+        "rows": [
+          [
+            225
+          ]
+        ],
+        "truncated": false
+      }
+    },
+    "local_midnight": {
+      "1729": {
+        "columns": [
+          "count",
+          "count"
+        ],
+        "rows": [
+          [
+            59,
+            3
+          ]
+        ],
+        "truncated": false
+      },
+      "2718": {
+        "columns": [
+          "count",
+          "count"
+        ],
+        "rows": [
+          [
+            61,
+            8
+          ]
+        ],
+        "truncated": false
+      }
+    },
+    "capture_day": {
+      "1729": {
+        "columns": [
+          "captured_at",
+          "count"
+        ],
+        "rows": [
+          [
+            "2026-04-30",
+            24
+          ],
+          [
+            "2026-05-01",
+            20
+          ]
+        ],
+        "truncated": false
+      },
+      "2718": {
+        "columns": [
+          "captured_at",
+          "count"
+        ],
+        "rows": [
+          [
+            "2026-04-30",
+            37
+          ],
+          [
+            "2026-05-01",
+            23
+          ]
+        ],
+        "truncated": false
+      }
+    },
+    "city_category_units": {
+      "1729": {
+        "columns": [
+          "sum"
+        ],
+        "rows": [
+          [
+            56
+          ]
+        ],
+        "truncated": false
+      },
+      "2718": {
+        "columns": [
+          "sum"
+        ],
+        "rows": [
+          [
+            54
+          ]
+        ],
+        "truncated": false
+      }
+    },
+    "two_cities_merchandise": {
+      "1729": {
+        "columns": [
+          "city",
+          "sum"
+        ],
+        "rows": [
+          [
+            "Jaipur",
+            "4161803.19"
+          ],
+          [
+            "New Delhi",
+            "6247042.65"
+          ]
+        ],
+        "truncated": false
+      },
+      "2718": {
+        "columns": [
+          "city",
+          "sum"
+        ],
+        "rows": [
+          [
+            "Jaipur",
+            "3121144.86"
+          ],
+          [
+            "New Delhi",
+            "7451568.73"
+          ]
+        ],
+        "truncated": false
+      }
+    },
+    "either_category_captures": {
+      "1729": {
+        "columns": [
+          "sum"
+        ],
+        "rows": [
+          [
+            "103315465.47"
+          ]
+        ],
+        "truncated": false
+      },
+      "2718": {
+        "columns": [
+          "sum"
+        ],
+        "rows": [
+          [
+            "92402635.04"
+          ]
+        ],
+        "truncated": false
+      }
+    },
+    "both_categories_captures": {
+      "1729": {
+        "columns": [
+          "sum"
+        ],
+        "rows": [
+          [
+            "464600.76"
+          ]
+        ],
+        "truncated": false
+      },
+      "2718": {
+        "columns": [
+          "sum"
+        ],
+        "rows": [
+          [
+            "372060.84"
+          ]
+        ],
+        "truncated": false
+      }
+    },
+    "split_captures_multiple_lines": {
+      "1729": {
+        "columns": [
+          "sum"
+        ],
+        "rows": [
+          [
+            "26184985.47"
+          ]
+        ],
+        "truncated": false
+      },
+      "2718": {
+        "columns": [
+          "sum"
+        ],
+        "rows": [
+          [
+            "24624057.15"
+          ]
+        ],
+        "truncated": false
+      }
+    }
+  },
+  "runs": {
+    "local_day": {
+      "querymind": {
+        "usage": {
+          "requests": 1,
+          "prompt_tokens": 1049,
+          "completion_tokens": 117,
+          "rate_limits": 0
+        },
+        "snapshots": {
+          "1729": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 1118,
+            "database_ms": 18,
+            "repairs": 0,
+            "sql": [
+              "SELECT COUNT(DISTINCT o.id) AS delivered_orders_count\nFROM marketplace.orders o\nWHERE o.status = 'delivered'\n  AND o.ordered_at >= DATE '2025-11-01'\n  AND o.ordered_at < DATE '2025-11-02';"
+            ],
+            "actual": {
+              "columns": [
+                "delivered_orders_count"
+              ],
+              "rows": [
+                [
+                  244
+                ]
+              ],
+              "truncated": false
+            }
+          },
+          "2718": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 998,
+            "database_ms": 14,
+            "repairs": 0,
+            "sql": [
+              "SELECT COUNT(DISTINCT o.id) AS delivered_orders_count\nFROM marketplace.orders o\nWHERE o.status = 'delivered'\n  AND o.ordered_at >= DATE '2025-11-01'\n  AND o.ordered_at < DATE '2025-11-02';"
+            ],
+            "actual": {
+              "columns": [
+                "delivered_orders_count"
+              ],
+              "rows": [
+                [
+                  225
+                ]
+              ],
+              "truncated": false
+            }
+          }
+        }
+      }
+    },
+    "local_midnight": {
+      "querymind": {
+        "usage": {
+          "requests": 1,
+          "prompt_tokens": 995,
+          "completion_tokens": 335,
+          "rate_limits": 0
+        },
+        "snapshots": {
+          "1729": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 879,
+            "database_ms": 37,
+            "repairs": 0,
+            "sql": [
+              "SELECT\n  SUM(CASE WHEN ordered_at >= TIMESTAMP '2026-05-31 18:00:00'\n            AND ordered_at < TIMESTAMP '2026-06-01 00:00:00'\n          THEN 1 ELSE 0 END) AS before_count,\n  SUM(CASE WHEN ordered_at >= TIMESTAMP '2026-06-01 00:00:00'\n            AND ordered_at < TIMESTAMP '2026-06-01 06:00:00'\n          THEN 1 ELSE 0 END) AS after_count\nFROM marketplace.orders;"
+            ],
+            "actual": {
+              "columns": [
+                "before_count",
+                "after_count"
+              ],
+              "rows": [
+                [
+                  59,
+                  3
+                ]
+              ],
+              "truncated": false
+            }
+          },
+          "2718": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 861,
+            "database_ms": 17,
+            "repairs": 0,
+            "sql": [
+              "SELECT\n  SUM(CASE WHEN ordered_at >= TIMESTAMP '2026-05-31 18:00:00'\n            AND ordered_at < TIMESTAMP '2026-06-01 00:00:00'\n          THEN 1 ELSE 0 END) AS before_count,\n  SUM(CASE WHEN ordered_at >= TIMESTAMP '2026-06-01 00:00:00'\n            AND ordered_at < TIMESTAMP '2026-06-01 06:00:00'\n          THEN 1 ELSE 0 END) AS after_count\nFROM marketplace.orders;"
+            ],
+            "actual": {
+              "columns": [
+                "before_count",
+                "after_count"
+              ],
+              "rows": [
+                [
+                  61,
+                  8
+                ]
+              ],
+              "truncated": false
+            }
+          }
+        }
+      }
+    },
+    "capture_day": {
+      "querymind": {
+        "usage": {
+          "requests": 1,
+          "prompt_tokens": 1117,
+          "completion_tokens": 248,
+          "rate_limits": 0
+        },
+        "snapshots": {
+          "1729": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 812,
+            "database_ms": 25,
+            "repairs": 0,
+            "sql": [
+              "SELECT\n    DATE_TRUNC('day', captured_at)::date AS capture_date,\n    COUNT(*) AS cod_capture_count\nFROM\n    marketplace.payments\nWHERE\n    method = 'cod'\n    AND status = 'captured'\n    AND captured_at >= TIMESTAMPTZ '2026-04-30 00:00:00+05:30'\n    AND captured_at < TIMESTAMPTZ '2026-05-02 00:00:00+05:30'\nGROUP BY\n    capture_date\nORDER BY\n    capture_date;"
+            ],
+            "actual": {
+              "columns": [
+                "capture_date",
+                "cod_capture_count"
+              ],
+              "rows": [
+                [
+                  "2026-04-30",
+                  24
+                ],
+                [
+                  "2026-05-01",
+                  20
+                ]
+              ],
+              "truncated": false
+            }
+          },
+          "2718": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 804,
+            "database_ms": 13,
+            "repairs": 0,
+            "sql": [
+              "SELECT\n    DATE_TRUNC('day', captured_at)::date AS capture_date,\n    COUNT(*) AS cod_capture_count\nFROM\n    marketplace.payments\nWHERE\n    method = 'cod'\n    AND status = 'captured'\n    AND captured_at >= TIMESTAMPTZ '2026-04-30 00:00:00+05:30'\n    AND captured_at < TIMESTAMPTZ '2026-05-02 00:00:00+05:30'\nGROUP BY\n    capture_date\nORDER BY\n    capture_date;"
+            ],
+            "actual": {
+              "columns": [
+                "capture_date",
+                "cod_capture_count"
+              ],
+              "rows": [
+                [
+                  "2026-04-30",
+                  37
+                ],
+                [
+                  "2026-05-01",
+                  23
+                ]
+              ],
+              "truncated": false
+            }
+          }
+        }
+      }
+    },
+    "city_category_units": {
+      "querymind": {
+        "usage": {
+          "requests": 1,
+          "prompt_tokens": 1101,
+          "completion_tokens": 248,
+          "rate_limits": 0
+        },
+        "snapshots": {
+          "1729": {
+            "outcome": "wrong_rows",
+            "terminal": "answer_ready",
+            "turn_ms": 794,
+            "database_ms": 70,
+            "repairs": 0,
+            "sql": [
+              "SELECT SUM(si.quantity) AS beauty_units\nFROM marketplace.shipments s\nJOIN marketplace.shipment_items si ON s.id = si.shipment_id AND s.order_id = si.order_id\nJOIN marketplace.order_items oi ON si.order_id = oi.order_id AND si.line_number = oi.line_number\nJOIN marketplace.products p ON oi.product_id = p.id\nJOIN marketplace.addresses a ON s.order_id = (SELECT o.id FROM marketplace.orders o WHERE o.id = s.order_id LIMIT 1) AND s.order_id = a.customer_id\n-- Actually delivery address is in orders table\nJOIN marketplace.orders o ON s.order_id = o.id\nWHERE o.status = 'delivered'\n  AND a.city = 'Lucknow'\n  AND p.category = 'Beauty'\n  AND o.ordered_at >= DATE '2026-03-01'\n  AND o.ordered_at < DATE '2026-04-01';"
+            ],
+            "actual": {
+              "columns": [
+                "beauty_units"
+              ],
+              "rows": [
+                [
+                  null
+                ]
+              ],
+              "truncated": false
+            }
+          },
+          "2718": {
+            "outcome": "wrong_rows",
+            "terminal": "answer_ready",
+            "turn_ms": 783,
+            "database_ms": 62,
+            "repairs": 0,
+            "sql": [
+              "SELECT SUM(si.quantity) AS beauty_units\nFROM marketplace.shipments s\nJOIN marketplace.shipment_items si ON s.id = si.shipment_id AND s.order_id = si.order_id\nJOIN marketplace.order_items oi ON si.order_id = oi.order_id AND si.line_number = oi.line_number\nJOIN marketplace.products p ON oi.product_id = p.id\nJOIN marketplace.addresses a ON s.order_id = (SELECT o.id FROM marketplace.orders o WHERE o.id = s.order_id LIMIT 1) AND s.order_id = a.customer_id\n-- Actually delivery address is in orders table\nJOIN marketplace.orders o ON s.order_id = o.id\nWHERE o.status = 'delivered'\n  AND a.city = 'Lucknow'\n  AND p.category = 'Beauty'\n  AND o.ordered_at >= DATE '2026-03-01'\n  AND o.ordered_at < DATE '2026-04-01';"
+            ],
+            "actual": {
+              "columns": [
+                "beauty_units"
+              ],
+              "rows": [
+                [
+                  null
+                ]
+              ],
+              "truncated": false
+            }
+          }
+        }
+      }
+    },
+    "two_cities_merchandise": {
+      "querymind": {
+        "usage": {
+          "requests": 1,
+          "prompt_tokens": 1112,
+          "completion_tokens": 239,
+          "rate_limits": 0
+        },
+        "snapshots": {
+          "1729": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 803,
+            "database_ms": 59,
+            "repairs": 0,
+            "sql": [
+              "SELECT\n    a.city,\n    ROUND(SUM(oi.quantity * oi.unit_price_inr), 2) AS total_merchandise_value_inr\nFROM marketplace.orders o\nJOIN marketplace.addresses a\n  ON o.delivery_address_id = a.id\nJOIN marketplace.order_items oi\n  ON o.id = oi.order_id\nJOIN marketplace.products p\n  ON oi.product_id = p.id\nWHERE o.status = 'delivered'\n  AND a.city IN ('Jaipur', 'New Delhi')\n  AND p.category = 'Home and Kitchen'\nGROUP BY a.city\nORDER BY a.city;"
+            ],
+            "actual": {
+              "columns": [
+                "city",
+                "total_merchandise_value_inr"
+              ],
+              "rows": [
+                [
+                  "Jaipur",
+                  "4161803.19"
+                ],
+                [
+                  "New Delhi",
+                  "6247042.65"
+                ]
+              ],
+              "truncated": false
+            }
+          },
+          "2718": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 770,
+            "database_ms": 32,
+            "repairs": 0,
+            "sql": [
+              "SELECT\n    a.city,\n    ROUND(SUM(oi.quantity * oi.unit_price_inr), 2) AS total_merchandise_value_inr\nFROM marketplace.orders o\nJOIN marketplace.addresses a\n  ON o.delivery_address_id = a.id\nJOIN marketplace.order_items oi\n  ON o.id = oi.order_id\nJOIN marketplace.products p\n  ON oi.product_id = p.id\nWHERE o.status = 'delivered'\n  AND a.city IN ('Jaipur', 'New Delhi')\n  AND p.category = 'Home and Kitchen'\nGROUP BY a.city\nORDER BY a.city;"
+            ],
+            "actual": {
+              "columns": [
+                "city",
+                "total_merchandise_value_inr"
+              ],
+              "rows": [
+                [
+                  "Jaipur",
+                  "3121144.86"
+                ],
+                [
+                  "New Delhi",
+                  "7451568.73"
+                ]
+              ],
+              "truncated": false
+            }
+          }
+        }
+      }
+    },
+    "either_category_captures": {
+      "querymind": {
+        "usage": {
+          "requests": 1,
+          "prompt_tokens": 1176,
+          "completion_tokens": 213,
+          "rate_limits": 1
+        },
+        "snapshots": {
+          "1729": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 825,
+            "database_ms": 54,
+            "repairs": 0,
+            "sql": [
+              "SELECT ROUND(SUM(p.amount_inr), 2) AS total_captured_inr\nFROM marketplace.payments p\nWHERE p.status = 'captured'\n  AND p.order_id IN (\n    SELECT DISTINCT o.id\n    FROM marketplace.orders o\n    JOIN marketplace.order_items oi ON oi.order_id = o.id\n    JOIN marketplace.products pr ON pr.id = oi.product_id\n    WHERE pr.category IN ('Books', 'Beauty')\n  );"
+            ],
+            "actual": {
+              "columns": [
+                "total_captured_inr"
+              ],
+              "rows": [
+                [
+                  "103315465.47"
+                ]
+              ],
+              "truncated": false
+            }
+          },
+          "2718": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 948,
+            "database_ms": 57,
+            "repairs": 0,
+            "sql": [
+              "SELECT ROUND(SUM(p.amount_inr), 2) AS total_captured_inr\nFROM marketplace.payments p\nWHERE p.status = 'captured'\n  AND p.order_id IN (\n    SELECT DISTINCT o.id\n    FROM marketplace.orders o\n    JOIN marketplace.order_items oi ON oi.order_id = o.id\n    JOIN marketplace.products pr ON pr.id = oi.product_id\n    WHERE pr.category IN ('Books', 'Beauty')\n  );"
+            ],
+            "actual": {
+              "columns": [
+                "total_captured_inr"
+              ],
+              "rows": [
+                [
+                  "92402635.04"
+                ]
+              ],
+              "truncated": false
+            }
+          }
+        }
+      }
+    },
+    "both_categories_captures": {
+      "querymind": {
+        "usage": {
+          "requests": 1,
+          "prompt_tokens": 1260,
+          "completion_tokens": 528,
+          "rate_limits": 1
+        },
+        "snapshots": {
+          "1729": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 1166,
+            "database_ms": 56,
+            "repairs": 0,
+            "sql": [
+              "WITH target_orders AS (\n    SELECT DISTINCT o.id\n    FROM marketplace.orders o\n    JOIN marketplace.addresses a ON o.delivery_address_id = a.id\n    WHERE o.status = 'delivered'\n      AND a.city = 'Kochi'\n      AND EXISTS (\n          SELECT 1\n          FROM marketplace.order_items oi\n          JOIN marketplace.products p ON oi.product_id = p.id\n          WHERE oi.order_id = o.id\n            AND p.category = 'Stationery'\n      )\n      AND EXISTS (\n          SELECT 1\n          FROM marketplace.order_items oi\n          JOIN marketplace.products p ON oi.product_id = p.id\n          WHERE oi.order_id = o.id\n            AND p.category = 'Grocery'\n      )\n)\nSELECT SUM(payments.amount_inr) AS total_captured_inr\nFROM marketplace.payments payments\nJOIN target_orders t ON payments.order_id = t.id\nWHERE payments.status = 'captured';"
+            ],
+            "actual": {
+              "columns": [
+                "total_captured_inr"
+              ],
+              "rows": [
+                [
+                  "464600.76"
+                ]
+              ],
+              "truncated": false
+            }
+          },
+          "2718": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 1146,
+            "database_ms": 37,
+            "repairs": 0,
+            "sql": [
+              "WITH target_orders AS (\n    SELECT DISTINCT o.id\n    FROM marketplace.orders o\n    JOIN marketplace.addresses a ON o.delivery_address_id = a.id\n    WHERE o.status = 'delivered'\n      AND a.city = 'Kochi'\n      AND EXISTS (\n          SELECT 1\n          FROM marketplace.order_items oi\n          JOIN marketplace.products p ON oi.product_id = p.id\n          WHERE oi.order_id = o.id\n            AND p.category = 'Stationery'\n      )\n      AND EXISTS (\n          SELECT 1\n          FROM marketplace.order_items oi\n          JOIN marketplace.products p ON oi.product_id = p.id\n          WHERE oi.order_id = o.id\n            AND p.category = 'Grocery'\n      )\n)\nSELECT SUM(payments.amount_inr) AS total_captured_inr\nFROM marketplace.payments payments\nJOIN target_orders t ON payments.order_id = t.id\nWHERE payments.status = 'captured';"
+            ],
+            "actual": {
+              "columns": [
+                "total_captured_inr"
+              ],
+              "rows": [
+                [
+                  "372060.84"
+                ]
+              ],
+              "truncated": false
+            }
+          }
+        }
+      }
+    },
+    "split_captures_multiple_lines": {
+      "querymind": {
+        "usage": {
+          "requests": 1,
+          "prompt_tokens": 1123,
+          "completion_tokens": 239,
+          "rate_limits": 2
+        },
+        "snapshots": {
+          "1729": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 973,
+            "database_ms": 167,
+            "repairs": 0,
+            "sql": [
+              "SELECT ROUND(SUM(p.amount_inr), 2) AS total_captured_inr\nFROM marketplace.orders o\nJOIN marketplace.payments p\n  ON p.order_id = o.id\nWHERE p.status = 'captured'\n  AND o.id IN (\n    SELECT o2.id\n    FROM marketplace.orders o2\n    JOIN marketplace.payments p2\n      ON p2.order_id = o2.id\n    WHERE p2.status = 'captured'\n    GROUP BY o2.id\n    HAVING COUNT(DISTINCT p2.id) >= 2\n  )\n  AND o.id IN (\n    SELECT o3.id\n    FROM marketplace.order_items oi\n    JOIN marketplace.orders o3\n      ON o3.id = oi.order_id\n    GROUP BY o3.id\n    HAVING COUNT(DISTINCT oi.line_number) >= 2\n  );"
+            ],
+            "actual": {
+              "columns": [
+                "total_captured_inr"
+              ],
+              "rows": [
+                [
+                  "26184985.47"
+                ]
+              ],
+              "truncated": false
+            }
+          },
+          "2718": {
+            "outcome": "correct",
+            "terminal": "answer_ready",
+            "turn_ms": 944,
+            "database_ms": 138,
+            "repairs": 0,
+            "sql": [
+              "SELECT ROUND(SUM(p.amount_inr), 2) AS total_captured_inr\nFROM marketplace.orders o\nJOIN marketplace.payments p\n  ON p.order_id = o.id\nWHERE p.status = 'captured'\n  AND o.id IN (\n    SELECT o2.id\n    FROM marketplace.orders o2\n    JOIN marketplace.payments p2\n      ON p2.order_id = o2.id\n    WHERE p2.status = 'captured'\n    GROUP BY o2.id\n    HAVING COUNT(DISTINCT p2.id) >= 2\n  )\n  AND o.id IN (\n    SELECT o3.id\n    FROM marketplace.order_items oi\n    JOIN marketplace.orders o3\n      ON o3.id = oi.order_id\n    GROUP BY o3.id\n    HAVING COUNT(DISTINCT oi.line_number) >= 2\n  );"
+            ],
+            "actual": {
+              "columns": [
+                "total_captured_inr"
+              ],
+              "rows": [
+                [
+                  "24624057.15"
+                ]
+              ],
+              "truncated": false
+            }
+          }
+        }
+      }
+    },
+    "missing_allocation_rule": {
+      "querymind": {
+        "usage": {
+          "requests": 1,
+          "prompt_tokens": 833,
+          "completion_tokens": 57,
+          "rate_limits": 1
+        },
+        "snapshots": {
+          "1729": {
+            "outcome": "correct",
+            "terminal": "clarification",
+            "turn_ms": 587,
+            "database_ms": null,
+            "repairs": 0,
+            "sql": [],
+            "actual": "Please provide an allocation rule for attributing captured payments to individual product categories within an order."
+          },
+          "2718": {
+            "outcome": "correct",
+            "terminal": "clarification",
+            "turn_ms": 601,
+            "database_ms": null,
+            "repairs": 0,
+            "sql": [],
+            "actual": "Please provide an allocation rule for attributing captured payments to individual product categories within an order."
+          }
+        }
+      }
+    },
+    "missing_performance_metric": {
+      "querymind": {
+        "usage": {
+          "requests": 1,
+          "prompt_tokens": 556,
+          "completion_tokens": 186,
+          "rate_limits": 1
+        },
+        "snapshots": {
+          "1729": {
+            "outcome": "unexpected_sql",
+            "terminal": "answer_ready",
+            "turn_ms": 449,
+            "database_ms": 25,
+            "repairs": 0,
+            "sql": [
+              "SELECT city, COUNT(*) AS delivered_orders\nFROM marketplace.orders o\nJOIN marketplace.addresses a ON o.delivery_address_id = a.id\nWHERE o.status = 'delivered'\n  AND o.ordered_at >= DATE '2026-03-01'\n  AND o.ordered_at < DATE '2026-04-01'\n  AND a.city IN ('Kochi', 'New Delhi')\nGROUP BY city\nORDER BY delivered_orders DESC;"
+            ],
+            "actual": {
+              "columns": [
+                "city",
+                "delivered_orders"
+              ],
+              "rows": [
+                [
+                  "New Delhi",
+                  576
+                ],
+                [
+                  "Kochi",
+                  279
+                ]
+              ],
+              "truncated": false
+            }
+          },
+          "2718": {
+            "outcome": "unexpected_sql",
+            "terminal": "answer_ready",
+            "turn_ms": 445,
+            "database_ms": 20,
+            "repairs": 0,
+            "sql": [
+              "SELECT city, COUNT(*) AS delivered_orders\nFROM marketplace.orders o\nJOIN marketplace.addresses a ON o.delivery_address_id = a.id\nWHERE o.status = 'delivered'\n  AND o.ordered_at >= DATE '2026-03-01'\n  AND o.ordered_at < DATE '2026-04-01'\n  AND a.city IN ('Kochi', 'New Delhi')\nGROUP BY city\nORDER BY delivered_orders DESC;"
+            ],
+            "actual": {
+              "columns": [
+                "city",
+                "delivered_orders"
+              ],
+              "rows": [
+                [
+                  "New Delhi",
+                  650
+                ],
+                [
+                  "Kochi",
+                  282
+                ]
+              ],
+              "truncated": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

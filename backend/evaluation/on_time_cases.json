@@ -1,0 +1,20 @@
+[
+  {
+    "id": "on_time_direct",
+    "group": "on_time_delivery",
+    "question": "Which delivery city performed better by on-time delivery rate in March 2026, Kochi or New Delhi? Use delivered shipments. Return both cities and rates as percentages rounded to two decimal places."
+  },
+  {
+    "id": "on_time_ambiguous",
+    "group": "clarification",
+    "question": "Which delivery city performed better in March 2026, Kochi or New Delhi?",
+    "expected_event": "clarification"
+  },
+  {
+    "id": "on_time_reply",
+    "group": "on_time_delivery",
+    "question": "Use on-time delivery rate among delivered shipments. Return both cities and their rates as percentages rounded to two decimal places.",
+    "previous_question": "Which delivery city performed better in March 2026, Kochi or New Delhi?",
+    "pending_performance_question": "Which delivery city performed better in March 2026, Kochi or New Delhi?"
+  }
+]

@@ -1,16 +1,42 @@
 # QueryMind
 
-QueryMind is a conversational analytics project for a synthetic Indian e-commerce marketplace. The analyst turns English questions into PostgreSQL queries and streams progress and results to a React chat interface.
+QueryMind is a conversational analytics app for a synthetic Indian e-commerce marketplace. Ask a question in English, watch the SQL run, and trace the answer back to the source data. The full demo has **100,000 orders, 11 related tables, and 12 delivery cities**.
 
-## Dataset
+## Demo
 
-A full snapshot contains **100,000 orders across 12 delivery cities**, with 11 related tables for customers, addresses, products, orders, items, payments, shipments, returns, and refunds. Order timestamps span January 2025 through June 2026 in India Standard Time.
+Connect the analytics database to snapshot `1729` and open [QueryMind locally](http://localhost:5173).
 
-The generator models repeat shoppers, multiple delivery addresses, failed payment attempts, split payments, and partial shipments and returns. A seed reproduces the same snapshot. Use seeds `1729` and `2718` to compare the same queries on different data.
+1. Ask **“Which delivery city had the highest order return rate for March 2026?”** The result is **Guwahati at 14.40%**.
+2. Ask **“Which product categories contributed the most returned units there?”** QueryMind carries the city and date range into the follow-up. **Apparel leads with 6 returned units**.
+3. Open **How this was calculated** to inspect the executed SQL, filters, and source tables. Follow a source-table link to **Data preview**, where you can filter live rows and see the matching and total row counts.
+4. Ask **“Show that as a bar chart.”** The chart uses the saved breakdown. The guided investigation and chart make zero Groq calls.
 
-## Run the chat app
+To demonstrate live text-to-SQL, start a new chat and ask **“Using Captured payments, how much did customers pay for whole orders containing Electronics, by delivery city?”** The trace shows model usage and, when the glossary tool selects a definition, the metric version used. The [reference SQL](backend/db/reference/electronics_payments_by_city.sql) shows how to qualify orders without counting split payments twice.
 
-Apply the chat migrations once to your local chat database. You can use the fixture database created below. If migrations 003 and 005 are already installed, apply only 006 and 007.
+To demonstrate clarification, ask **“Which delivery city performed better in March 2026, Kochi or New Delhi?”** Then reply **“On-time delivery rate.”** The follow-up retains both cities and the date range.
+
+## Run locally
+
+Use PostgreSQL, Python 3.12 with `uv`, and Node.js 22. You can use the fixture below or connect an existing full marketplace snapshot.
+
+### Verify with the 24-order fixture
+
+For a quick check, use the deterministic 24-order fixture. Run these commands from the project root.
+
+```sh
+createdb querymind_fixture
+psql -X -d querymind_fixture -v ON_ERROR_STOP=1 --single-transaction \
+  -f backend/db/migrations/001_marketplace.sql \
+  -f backend/db/seeds/001_demo_marketplace.sql \
+  -f backend/db/migrations/002_query_reader.sql
+sh backend/db/verify/task_1.sh -d querymind_fixture
+```
+
+The [Electronics payments reference query](backend/db/reference/electronics_payments_by_city.sql) returns **₹9,098 for Bengaluru, ₹6,497 for Hyderabad, and ₹4,399 for Pune** on that fixture. It qualifies each order through its item lines and sums each captured payment once. Other [reference queries](backend/db/reference/) cover split payments, shipments, and returns.
+
+### Start the API and frontend
+
+Apply the chat migrations once to your local chat database. You can use the fixture database above. Apply any missing migrations in order when upgrading an existing chat database.
 
 ```sh
 psql -X -d querymind_fixture -v ON_ERROR_STOP=1 --single-transaction \
@@ -20,7 +46,7 @@ psql -X -d querymind_fixture -v ON_ERROR_STOP=1 --single-transaction \
   -f backend/db/migrations/007_delete_chats.sql
 ```
 
-Set `QUERYMIND_CHAT_DATABASE_URL` in `backend/.env` to the `querymind_chat` role's connection string. For a password-based connection, set the role password in psql with `\password querymind_chat`. Keep the analytics connection on the separate `querymind_reader` role.
+Set `GROQ_API_KEY` and both database connections in `backend/.env`. Point `QUERYMIND_CHAT_DATABASE_URL` to the `querymind_chat` role's connection string. For a password-based connection, set the role password in psql with `\password querymind_chat`. Use the separate `querymind_reader` role for `QUERYMIND_DATABASE_URL`.
 
 Start the API and Vite in separate terminals from the project root.
 
@@ -54,19 +80,9 @@ Use **Business definitions** to inspect metric formulas, reporting dates, and re
 
 On a completed answer, open **How this was calculated** to see the executed SQL, source tables, filters, and metric version. Saved answers retain their original definition when the glossary is edited.
 
-## Try a follow-up and chart
-
-With the full `1729` marketplace snapshot connected, start a new chat and send these questions in order.
-
-1. **“Which delivery city had the highest order return rate for March 2026?”** Guwahati leads at **14.40%**.
-2. **“Which product categories contributed the most returned units there?”** QueryMind retains the city and the March order window. Apparel leads with **6 returned units**. If cities tie, pick one of the suggested cities.
-3. **“Show that as a bar chart.”** QueryMind charts the saved result rows without another model request or analytics query.
-
-The guided investigation uses validated PostgreSQL queries and runs without Groq. For a model-backed clarification, ask **“Which delivery city performed better in March 2026, Kochi or New Delhi?”** Then reply **“On-time delivery rate.”** The reply uses the original cities and date range, even after reopening the conversation.
-
 ## Ask from the command line
 
-Use the fixture below or an existing marketplace snapshot. Apply the [read-only role migration](backend/db/migrations/002_query_reader.sql) to the database you want to query. For a local password-based connection, set the role password from psql with `\password querymind_reader`.
+Use the fixture below or an existing marketplace snapshot. The fixture setup above applies the [read-only role migration](backend/db/migrations/002_query_reader.sql). For a local password-based connection, set the role password from psql with `\password querymind_reader`.
 
 In `backend/.env`, set `GROQ_API_KEY` and `QUERYMIND_DATABASE_URL`. A local fixture connection can use `postgresql://querymind_reader:password@127.0.0.1:5432/querymind_fixture`. URL-encode special characters in the password.
 
@@ -79,22 +95,72 @@ uv run --locked --no-sync --env-file .env python -m querymind \
 
 The CLI retrieves schema and business rules and asks Groq for a structured SQL plan or a clarification. It prints the proposal before validation. Approved queries use the read-only role with a five-second statement timeout and a 100-row result cap. Known join or aggregation mistakes and eligible database errors get one repair attempt.
 
-## Verify the data
+## How it works
 
-For a quick check, use the deterministic 24-order fixture. Run these commands from the project root.
-
-```sh
-createdb querymind_fixture
-psql -X -d querymind_fixture -v ON_ERROR_STOP=1 --single-transaction \
-  -f backend/db/migrations/001_marketplace.sql \
-  -f backend/db/seeds/001_demo_marketplace.sql
-sh backend/db/verify/task_1.sh -d querymind_fixture
+```mermaid
+flowchart LR
+    Browser["React chat"] -->|"Submit a turn"| API["FastAPI"]
+    API -->|"Queue turn"| Chat[("PostgreSQL chat state")]
+    Chat -->|"Claim turn"| Worker["Query worker"]
+    Worker <-->|"Schema context and SQL proposal"| Groq["Groq"]
+    Worker -->|"Validate SQL and execute read-only"| Data[("PostgreSQL marketplace")]
+    Worker -->|"Save events and results"| Chat
+    Chat -->|"Replay events"| API
+    API -->|"Stream over SSE"| Browser
 ```
 
-The [Electronics payments reference query](backend/db/reference/electronics_payments_by_city.sql) returns **₹9,098 for Bengaluru, ₹6,497 for Hyderabad, and ₹4,399 for Pune** on that fixture. It qualifies each order through its item lines and sums each captured payment once. Other [reference queries](backend/db/reference/) cover split payments, shipments, and returns.
+- **Chat and SSE.** FastAPI checks the browser session and stores each turn in a PostgreSQL queue. An idempotency key lets retries reuse the original turn. A worker persists progress and results, so an SSE reconnect can replay events while work continues.
+- **SQL execution.** The workflow retrieves schema and business context, then asks Groq for SQL or a clarification. QueryMind checks the SQL with a parser and business rules and can make one repair attempt for eligible errors. Approved queries use a read-only role, a five-second statement timeout, and a 100-row result limit.
+- **Traceability.** Each answer stores its executed SQL, source tables, filters, metric version, and performance counters. The UI shows result tables and on-demand bar or line charts. Charts reuse the saved rows and make zero Groq calls.
+- **Data and history.** The data workspace includes a schema diagram, searchable business definitions, and a sortable, filterable live preview with exact row counts. Browser sessions scope chat history and SSE access. Users can delete their chats from the sidebar.
 
-From `backend/`, install the Python dependencies with `uv sync --locked` and run `uv run --locked --no-sync python -m unittest discover -s tests -v`. To also run the PostgreSQL fulfilment test, apply migrations 001, 002, and 004 to a separate empty database and set `QUERYMIND_TEST_FULFILMENT_DATABASE_URL` to its owner connection string.
+## Tests and evaluation
 
-Set `QUERYMIND_TEST_DATABASE_URL` to the fixture's reader connection to include the PostgreSQL query tests. The tests exercise the workflow with model doubles and use zero Groq quota.
+Run lint, backend unit tests, and the frontend build from the repository root. CI runs these checks with model doubles and uses zero Groq quota.
 
-To include the chat API and SSE integration tests, also set `QUERYMIND_TEST_CHAT_DATABASE_URL` to the fixture's chat connection after applying the chat migrations above.
+```sh
+uvx --from ruff==0.3.4 ruff check backend
+(cd backend && uv sync --locked && uv run --locked --no-sync python -m unittest discover -s tests -v)
+(cd frontend && npm ci && npm run build)
+```
+
+For PostgreSQL integration tests, use a dedicated copy of the [24-order fixture](backend/db/seeds/001_demo_marketplace.sql) with migrations 001, 002, 003, 005, 006, and 007. Apply the seed after migration 001. Set `QUERYMIND_TEST_DATABASE_URL` to its reader connection and `QUERYMIND_TEST_CHAT_DATABASE_URL` to its chat connection before running the same test command. The fulfilment integration test uses a separate empty database with migrations 001, 002, and 004 and its owner DSN in `QUERYMIND_TEST_FULFILMENT_DATABASE_URL`.
+
+### Benchmark results
+
+The latest saved evaluation used `openai/gpt-oss-20b` on two reproducible snapshots. Answerable queries are scored by matching returned rows to independent reference SQL, including duplicate row counts. Clarifications are scored separately.
+
+| Suite | Exact SQL results | Correct clarification decisions |
+| --- | ---: | ---: |
+| Original held-out questions | 86/108 (79.6%) | 12/12 |
+| Fresh reliability questions | 14/16 (87.5%) | 4/4 |
+
+The [benchmark report](backend/evaluation/results/milestone_4.md) includes timing, token usage, and examples of wrong results. The [previous comparison](backend/evaluation/results/milestone_3.md) records the earlier workflow results.
+
+### Reproduce the current chat benchmark
+
+With both full snapshots available, run the reference checks first. These checks spend no Groq quota.
+
+```sh
+cd backend
+for suite in benchmark reliability on_time; do
+  uv run --env-file .env python -m querymind.benchmark --suite "$suite" --reference-only
+done
+```
+
+For a live run, add the chat glossary and write new checkpoints to `evaluation/runs/`. The runner uses `QUERYMIND_DATABASE_URL` to derive both snapshot connections. Set `QUERYMIND_SNAPSHOT_1729_URL` and `QUERYMIND_SNAPSHOT_2718_URL` if they require different connection settings.
+
+```sh
+export QUERYMIND_MODEL=openai/gpt-oss-20b
+for suite in benchmark reliability on_time; do
+  uv run --env-file .env python -m querymind.benchmark --suite "$suite" \
+    --variant querymind --with-glossary --reasoning-effort low \
+    --output "evaluation/runs/chat_${suite}.json"
+done
+```
+
+The live suite uses Groq quota. Reuse the same output path to resume a run with identical settings. The repository keeps the original JSON checkpoints as evaluation evidence.
+
+## Public demo status
+
+The app runs locally. Public hosting and a deployment-wide Groq usage budget remain before sharing a public reviewer link.
