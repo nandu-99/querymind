@@ -1,11 +1,12 @@
 import * as Dialog from "@radix-ui/react-dialog"
-import { IconMenu2, IconPlus, IconX } from "@tabler/icons-react"
+import { IconDatabase, IconMenu2, IconPlus, IconX } from "@tabler/icons-react"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Link, Outlet, useMatch } from "react-router-dom"
+import { Link, NavLink, Outlet, useMatch } from "react-router-dom"
 import { type Chat, listChats } from "../chat/api"
 
 export function WorkspaceLayout() {
   const chatId = useMatch("/chat/:chatId")?.params.chatId
+  const isData = useMatch("/data/*") !== null
   const [chats, setChats] = useState<Chat[]>([])
   const [historyError, setHistoryError] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -58,7 +59,7 @@ export function WorkspaceLayout() {
             </Dialog.Portal>
           </Dialog.Root>
           <p className="min-w-0 flex-1 truncate text-sm font-medium">
-            {chats.find((chat) => chat.id === chatId)?.title ?? (chatId ? "Conversation" : "New chat")}
+            {isData ? "Data" : chats.find((chat) => chat.id === chatId)?.title ?? (chatId ? "Conversation" : "New chat")}
           </p>
           <span className="shrink-0 text-xs text-muted">Marketplace demo</span>
         </header>
@@ -85,10 +86,17 @@ function Sidebar({ chats, chatId, historyError, onRetry, onNavigate }: SidebarPr
       <Link
         to="/chat"
         onClick={onNavigate}
-        className="mb-6 flex h-9 items-center gap-2.5 rounded-[8px] border border-edge bg-white px-2.5 text-[13px] font-medium hover:bg-selected"
+        className="mb-2 flex h-9 items-center gap-2.5 rounded-[8px] border border-edge bg-white px-2.5 text-[13px] font-medium hover:bg-selected"
       >
         <IconPlus size={17} stroke={1.5} /> New chat
       </Link>
+      <NavLink
+        to="/data"
+        onClick={onNavigate}
+        className="mb-6 flex h-9 items-center gap-2.5 rounded-[8px] px-2.5 text-[13px] text-muted hover:bg-selected hover:text-ink aria-[current=page]:bg-selected aria-[current=page]:font-medium aria-[current=page]:text-ink"
+      >
+        <IconDatabase size={17} stroke={1.5} /> Data
+      </NavLink>
       <nav aria-label="Recent chats" className="min-h-0 flex-1 overflow-y-auto">
         <p className="mb-2 px-2 text-xs font-medium text-muted">Recent chats</p>
         {historyError && (

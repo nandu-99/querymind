@@ -10,11 +10,12 @@ The generator models repeat shoppers, multiple delivery addresses, failed paymen
 
 ## Run the chat app
 
-Apply the [chat migration](backend/db/migrations/003_chat.sql) once to your local chat database. You can use the fixture database created below.
+Apply the chat and business definition migrations once to your local chat database. You can use the fixture database created below. If migration 003 is already installed, apply only migration 005.
 
 ```sh
 psql -X -d querymind_fixture -v ON_ERROR_STOP=1 --single-transaction \
-  -f backend/db/migrations/003_chat.sql
+  -f backend/db/migrations/003_chat.sql \
+  -f backend/db/migrations/005_business_definitions.sql
 ```
 
 Set `QUERYMIND_CHAT_DATABASE_URL` in `backend/.env` to the `querymind_chat` role's connection string. For a password-based connection, set the role password in psql with `\password querymind_chat`. Keep the analytics connection on the separate `querymind_reader` role.
@@ -33,9 +34,17 @@ npm ci
 npm run dev -- --host 127.0.0.1
 ```
 
-Open [localhost:5173](http://localhost:5173) and choose the Electronics question. The chat shows the generated SQL, progress, and the result table. Refresh or reopen the chat from the sidebar to see its saved turns. For this milestone, keep the app on loopback because the local chat API shares history across browsers that can reach it.
+Open [localhost:5173](http://localhost:5173) and choose the Electronics question. The chat shows the generated SQL, progress, and the result table. Refresh or reopen the chat from the sidebar to see its saved turns. For this milestone, keep the app on loopback because chat history and glossary editing are available to anyone who can reach the local API.
 
 The API stores each turn before returning its SSE URL. A worker claims the turn in PostgreSQL and persists events in order. Disconnecting the browser leaves the worker running. Reconnecting with an event ID replays missed progress, and retries with the same idempotency key reuse the original turn.
+
+## Inspect the data and calculations
+
+Open **Data → Schema** to inspect table relationships. In **Data preview**, sort or filter live rows and check both the table's exact total row count and the number matching the filter. For example, filter `payments.order_id` to `1` in the small fixture to see two captured payments totaling ₹2,000.
+
+Use **Business definitions** to read or edit metric formulas, reporting dates, and related tables. Migration 005 seeds four definitions. In chat, ask **“Using Captured payments, how much did customers pay for whole orders containing Electronics, by delivery city?”** Groq can look up that definition before planning the SQL.
+
+On a completed answer, open **How this was calculated** to see the executed SQL, source tables, filters, and metric version. Saved answers retain their original definition when the glossary is edited.
 
 ## Ask from the command line
 
@@ -70,4 +79,4 @@ From `backend/`, install the Python dependencies with `uv sync --locked` and run
 
 Set `QUERYMIND_TEST_DATABASE_URL` to the fixture's reader connection to include the PostgreSQL query tests. The tests exercise the workflow with model doubles and use zero Groq quota.
 
-To include the chat API and SSE integration tests, also set `QUERYMIND_TEST_CHAT_DATABASE_URL` to the fixture's chat connection after applying migration 003.
+To include the chat API and SSE integration tests, also set `QUERYMIND_TEST_CHAT_DATABASE_URL` to the fixture's chat connection after applying migrations 003 and 005.

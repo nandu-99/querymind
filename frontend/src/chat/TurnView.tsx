@@ -1,13 +1,16 @@
 import * as Collapsible from "@radix-ui/react-collapsible"
 import { IconCheck, IconChevronDown, IconCopy } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
-import type { Result, Turn, TurnPerformance } from "./api"
+import { Link } from "react-router-dom"
+import type { QueryTrace, Result, Turn, TurnPerformance } from "./api"
 import { formatColumn, formatValue } from "./format"
 
 export function TurnView({ turn }: { turn: Turn }) {
   const latest = turn.events.at(-1)
+  const metric = turn.events.findLast((event) => event.kind === "metric_selected")
   const proposed = turn.events.findLast((event) => event.kind === "sql_generated")
   const complete = latest?.kind === "answer_ready" ? latest.data : null
+  const trace = complete?.trace
   const status = latest?.kind === "validating" ? "Validating SQL…"
     : latest?.kind === "running" ? "Running query…"
     : latest?.kind === "repairing" ? "Repairing SQL…"
@@ -21,7 +24,17 @@ export function TurnView({ turn }: { turn: Turn }) {
         {turn.question}
       </p>
       <div className="space-y-4">
-        {proposed?.kind === "sql_generated" && <SqlBlock key={proposed.sequence} sql={proposed.data.sql} />}
+        {metric?.kind === "metric_selected" && !trace && (
+          <p className="text-[13px] text-muted">
+            Metric definition{" "}
+            <Link className="font-medium text-pine underline underline-offset-2"
+              to={{ pathname: "/data/definitions", search: `?${new URLSearchParams({ definition: metric.data.id })}` }}>
+              {metric.data.name}
+            </Link>
+            <span className="ml-2 text-xs">v{metric.data.version}</span>
+          </p>
+        )}
+        {proposed?.kind === "sql_generated" && !trace && <SqlBlock key={proposed.sequence} sql={proposed.data.sql} />}
         {status && <p role="status" className="border-l-2 border-edge pl-3 text-[13px] text-muted">{status}</p>}
         {complete && (
           <>
@@ -31,7 +44,7 @@ export function TurnView({ turn }: { turn: Turn }) {
             </p>
             <p className="text-[15px] leading-relaxed">{complete.answer}</p>
             <ResultTable result={complete.result} />
-            {complete.performance && <PerformanceDetails performance={complete.performance} />}
+            {trace && <CalculationDetails trace={trace} performance={complete.performance} />}
           </>
         )}
         {(latest?.kind === "clarification" || latest?.kind === "error") && (
@@ -45,9 +58,71 @@ export function TurnView({ turn }: { turn: Turn }) {
   )
 }
 
+function CalculationDetails({ trace, performance }: { trace: QueryTrace; performance?: TurnPerformance }) {
+  const metric = trace.metric
+  const dateConditions = trace.clauses.filter((clause) => clause.date)
+  const otherClauses = trace.clauses.filter((clause) => !clause.date)
+
+  return (
+    <Collapsible.Root className="overflow-hidden rounded-xl border border-edge bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+        <Collapsible.Trigger className="group flex items-center gap-2 rounded text-sm font-medium hover:text-pine">
+          <IconChevronDown size={15} stroke={1.5} className="-rotate-90 group-data-[state=open]:rotate-0" />
+          How this was calculated
+        </Collapsible.Trigger>
+        {metric && (
+          <Link className="text-xs font-medium text-pine underline underline-offset-2"
+            to={{ pathname: "/data/definitions", search: `?${new URLSearchParams({ definition: metric.id })}` }}>
+            {metric.name} · v{metric.version} used
+          </Link>
+        )}
+      </div>
+      <Collapsible.Content className="space-y-4 border-t border-edge px-3.5 py-3.5">
+        {metric && (
+          <div>
+            <h3 className="text-sm font-medium">Saved definition used</h3>
+            <p className="mt-1 text-sm text-muted">{metric.calculation}</p>
+            <p className="mt-1 text-sm text-muted">{metric.grain} {metric.reporting_date}</p>
+          </div>
+        )}
+        <div>
+          <h3 className="text-sm font-medium">Date conditions</h3>
+          {dateConditions.length > 0
+            ? <><p className="mt-1 text-xs text-muted">Database session time zone Asia/Kolkata</p><TraceClauses clauses={dateConditions} /></>
+            : <p className="mt-1 text-sm text-muted">No explicit date window identified in the SQL.</p>}
+        </div>
+        {otherClauses.length > 0 && (
+          <div>
+            <h3 className="text-sm font-medium">Filters and grouping</h3>
+            <TraceClauses clauses={otherClauses} />
+          </div>
+        )}
+        {trace.tables.length > 0 && (
+          <div>
+            <h3 className="text-sm font-medium">Source tables</h3>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {trace.tables.map((table) => (
+                <li key={table}>
+                  <Link to={{ pathname: "/data/preview", search: `?${new URLSearchParams({ table })}` }}
+                    className="inline-block rounded-md border border-edge px-2 py-1 font-mono text-xs text-pine hover:bg-selected">
+                    {table}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <SqlBlock sql={trace.sql} label={trace.attempt > 1 ? `Executed SQL · attempt ${trace.attempt}` : "Executed SQL"} />
+        {performance && <PerformanceDetails performance={performance} />}
+      </Collapsible.Content>
+    </Collapsible.Root>
+  )
+}
+
 function PerformanceDetails({ performance }: { performance: TurnPerformance }) {
   const timings = [
     ["Server turn", performance.turn_ms],
+    ["Glossary lookup", performance.glossary_lookup_ms],
     ["SQL generation", performance.sql_generation_ms],
     ["Analytics database", performance.analytics_database_ms],
   ] as const
@@ -68,6 +143,19 @@ function PerformanceDetails({ performance }: { performance: TurnPerformance }) {
         Tokens {performance.prompt_tokens} input / {performance.completion_tokens} output
       </p>
     </div>
+  )
+}
+
+function TraceClauses({ clauses }: { clauses: QueryTrace["clauses"] }) {
+  return (
+    <ul className="mt-2 divide-y divide-edge rounded-md border border-edge">
+      {clauses.map((clause, index) => (
+        <li key={index} className="px-2.5 py-2">
+          <p className="mb-1 text-xs text-muted">{clause.scope} · {clause.kind}</p>
+          <code className="text-xs wrap-anywhere whitespace-pre-wrap">{clause.sql}</code>
+        </li>
+      ))}
+    </ul>
   )
 }
 

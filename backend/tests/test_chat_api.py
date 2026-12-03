@@ -16,7 +16,9 @@ from fastapi.testclient import TestClient
 from querymind.api import build_app
 from querymind.chat.store import ChatStore
 from querymind.database import PostgresExecutor
+from querymind.metric_tool import MetricDefinitionTool
 from querymind.model import QueryPlan
+from querymind.sql_policy import validate_sql
 from querymind.sql_semantics import DELIVERY_JOIN_HINT
 from querymind.workflow import QueryWorkflow
 from test_query_workflow import QUESTION, REFERENCE_SQL
@@ -104,6 +106,47 @@ class ChatApiTests(unittest.TestCase):
             self.assertEqual(turn["events"][-1]["data"]["result"]["rows"], [
                 ["Bengaluru", "9098.00"], ["Hyderabad", "6497.00"], ["Pune", "4399.00"],
             ])
+
+    def test_trace_keeps_the_original_definition_after_a_glossary_edit(self):
+        model = Mock()
+        model.plan.return_value = QueryPlan(sql=REFERENCE_SQL)
+        executor = PostgresExecutor(os.environ["QUERYMIND_TEST_DATABASE_URL"])
+        workflow = QueryWorkflow(model, executor, executor.load_catalog, metric_tool=MetricDefinitionTool(model, self.store))
+        fields = {"name": "Trace captures", "meaning": "Money collected.", "calculation": "Sum captured payments.",
+                  "grain": "Count each payment capture once.", "reporting_date": "Capture date.",
+                  "related_tables": ["payments", "orders"]}
+        app = build_app(self.store, workflow)
+
+        with TestClient(app) as client:
+            created = client.post("/api/business-definitions", json=fields)
+            self.assertEqual(created.status_code, 201, created.text)
+            metric_id = created.json()["id"]
+            model.complete.return_value = {"choices": [{"message": {"tool_calls": [{
+                "type": "function", "function": {"name": "get_metric_definition",
+                                                 "arguments": json.dumps({"metric_id": metric_id})},
+            }]}}]}
+            chat_id = client.post("/api/chats").json()["id"]
+            accepted = client.post(f"/api/chats/{chat_id}/turns", json={"question": QUESTION},
+                                   headers={"Idempotency-Key": str(uuid4())})
+            self.assertEqual(accepted.status_code, 202)
+            stream = client.get(accepted.json()["events_url"])
+            self.assertIn("event: metric_selected", stream.text)
+            self.assertIn("event: answer_ready", stream.text)
+            updated = client.put(f"/api/business-definitions/{metric_id}", json={
+                **fields, "calculation": "Sum wallet payments only.", "version": 1,
+            })
+            self.assertEqual(updated.status_code, 200, updated.text)
+            self.assertEqual(updated.json()["version"], 2)
+            events = client.get(f"/api/chats/{chat_id}").json()["turns"][0]["events"]
+
+        self.assertEqual(events[0]["kind"], "metric_selected")
+        self.assertEqual(events[0]["data"], {"id": metric_id, "name": fields["name"], "version": 1})
+        trace = events[-1]["data"]["trace"]
+        self.assertEqual(trace["sql"], validate_sql(REFERENCE_SQL))
+        self.assertEqual(trace["metric"], created.json())
+        self.assertEqual(trace["tables"], ["addresses", "order_items", "orders", "payments", "products"])
+        self.assertIn("Count each payment capture once", model.plan.call_args.kwargs["context"])
+        model.complete.assert_called_once()
 
     def test_processing_continues_without_an_event_listener(self):
         submitted = Event()

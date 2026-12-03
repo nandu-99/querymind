@@ -1,22 +1,33 @@
 import { request } from "../lib/api"
+import type { BusinessDefinition } from "../schema/definitionsApi"
+
 export type Scalar = string | number | boolean | null
 export type Result = { columns: string[]; rows: Scalar[][]; truncated: boolean }
+export type QueryTrace = {
+  sql: string
+  attempt: number
+  metric: BusinessDefinition | null
+  tables: string[]
+  clauses: { scope: string; kind: string; sql: string; date: boolean }[]
+}
 export type TurnPerformance = {
   turn_ms: number
+  glossary_lookup_ms: number
   sql_generation_ms: number
   analytics_database_ms: number
-  analytics_queries: number
   model_requests: number
+  analytics_queries: number
   prompt_tokens: number
   completion_tokens: number
 }
 
 type EventPayloads = {
+  metric_selected: { id: string; name: string; version: number }
   sql_generated: { sql: string; attempt: number }
   validating: { attempt: number }
   running: { attempt: number }
   repairing: { attempt: number; message: string }
-  answer_ready: { answer: string; duration_ms: number; result: Result; performance?: TurnPerformance }
+  answer_ready: { answer: string; duration_ms: number; result: Result; trace?: QueryTrace; performance?: TurnPerformance }
   clarification: { message: string }
   error: { message: string; status_code?: number }
 }
@@ -62,7 +73,7 @@ export function subscribeToTurn(
 ) {
   const source = new EventSource(`/api/turns/${turnId}/events?after=${after}`)
   const events: EventKind[] = [
-    "sql_generated", "validating", "running", "repairing", "answer_ready", "clarification", "error",
+    "metric_selected", "sql_generated", "validating", "running", "repairing", "answer_ready", "clarification", "error",
   ]
   source.onopen = () => onConnection("connected")
   source.onerror = (event) => {

@@ -11,10 +11,14 @@ from fastapi import FastAPI, Header, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, StringConstraints
 
+from .business_definitions import business_definitions_router
 from .chat.store import TERMINAL_STATUSES, ChatStore, EventBatch, IdempotencyConflict
 from .chat.worker import run_worker
+from .data_preview import data_preview_router
 from .database import PostgresExecutor
+from .metric_tool import MetricDefinitionTool
 from .model import GroqQueryModel
+from .schema import schema_router
 from .workflow import QueryWorkflow
 
 
@@ -33,10 +37,14 @@ def create_app() -> FastAPI:
     if missing:
         raise RuntimeError(f"Set {', '.join(missing)} before starting the chat API.")
     model = GroqQueryModel(os.environ["GROQ_API_KEY"], os.getenv("QUERYMIND_MODEL", "openai/gpt-oss-20b"))
-    executor = PostgresExecutor(os.environ["QUERYMIND_DATABASE_URL"])
+    reader_dsn = os.environ["QUERYMIND_DATABASE_URL"]
+    executor = PostgresExecutor(reader_dsn)
     store = ChatStore(os.environ["QUERYMIND_CHAT_DATABASE_URL"])
-    workflow = QueryWorkflow(model, executor, executor.load_catalog)
-    return build_app(store, workflow)
+    workflow = QueryWorkflow(model, executor, executor.load_catalog, metric_tool=MetricDefinitionTool(model, store))
+    app = build_app(store, workflow)
+    app.include_router(schema_router(reader_dsn))
+    app.include_router(data_preview_router(reader_dsn))
+    return app
 
 
 def build_app(store: ChatStore, workflow: QueryWorkflow) -> FastAPI:
@@ -52,6 +60,7 @@ def build_app(store: ChatStore, workflow: QueryWorkflow) -> FastAPI:
             await worker
 
     app = FastAPI(title="QueryMind", lifespan=lifespan)
+    app.include_router(business_definitions_router(store))
 
     @app.post("/api/chats", status_code=201)
     def create_chat() -> dict:

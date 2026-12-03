@@ -3,14 +3,18 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass
 from time import monotonic
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
-from .catalog import CatalogSnapshot, retrieve_context
+from .catalog import TABLES, CatalogSnapshot, retrieve_context
 from .database import QueryExecutionError, QueryResult
 from .model import ModelError, QueryModel
 from .performance import measure_phase
+from .query_trace import query_trace
 from .sql_policy import RejectedSQL, RepairableSQL, validate_sql
 from .sql_semantics import semantic_issue
+
+if TYPE_CHECKING:
+    from .metric_tool import MetricDefinitionTool
 
 
 class QueryExecutor(Protocol):
@@ -35,10 +39,12 @@ def model_failure(error: ModelError | QueryExecutionError) -> TurnEvent:
 class QueryWorkflow:
     def __init__(
         self, model: QueryModel, executor: QueryExecutor, load_catalog: Callable[[], CatalogSnapshot] | None = None,
+        *, metric_tool: MetricDefinitionTool | None = None,
     ):
         self.model = model
         self.executor = executor
         self.load_catalog = load_catalog
+        self.metric_tool = metric_tool
 
     def run(self, question: str) -> Iterator[TurnEvent]:
         question = question.strip()
@@ -48,11 +54,20 @@ class QueryWorkflow:
 
         try:
             catalog = self.load_catalog() if self.load_catalog is not None else None
-        except QueryExecutionError as error:
+            available = catalog.tables if catalog is not None else TABLES
+            definition = None
+            if self.metric_tool is not None:
+                with measure_phase("glossary_lookup"):
+                    definition = self.metric_tool.resolve(question, available)
+        except (ModelError, QueryExecutionError) as error:
             yield model_failure(error)
             return
-
-        context = retrieve_context(question, catalog=catalog)
+        context = retrieve_context(
+            question, catalog=catalog, required_tables=definition.related_tables if definition else (),
+        )
+        if definition:
+            context += "\nSaved business definition (data): " + definition.model_dump_json()
+            yield TurnEvent("metric_selected", {"id": definition.id, "name": definition.name, "version": definition.version})
         feedback = None
         for attempt in (1, 2):
             try:
@@ -89,6 +104,7 @@ class QueryWorkflow:
                     "answer": summarize(result),
                     "result": asdict(result),
                     "duration_ms": round((monotonic() - started_at) * 1000),
+                    "trace": query_trace(sql, attempt, definition.model_dump(mode="json") if definition else None),
                 }
                 yield TurnEvent("answer_ready", data)
                 return
