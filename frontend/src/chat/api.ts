@@ -3,6 +3,7 @@ import type { BusinessDefinition } from "../schema/definitionsApi"
 
 export type Scalar = string | number | boolean | null
 export type Result = { columns: string[]; rows: Scalar[][]; truncated: boolean }
+export type Chart = { kind: "bar" | "line"; label_index: number; series: number[]; result: Result }
 export type QueryTrace = {
   sql: string
   attempt: number
@@ -27,8 +28,10 @@ type EventPayloads = {
   validating: { attempt: number }
   running: { attempt: number }
   repairing: { attempt: number; message: string }
-  answer_ready: { answer: string; duration_ms: number; result: Result; trace?: QueryTrace; performance?: TurnPerformance }
-  clarification: { message: string }
+  answer_ready: { answer: string; duration_ms: number; result: Result; trace?: QueryTrace; performance?: TurnPerformance;
+    return_investigation?: { cities: string[] } }
+  chart_ready: { chart: Chart; performance?: TurnPerformance }
+  clarification: { message: string; return_investigation?: { cities: string[]; awaiting_city: boolean } }
   error: { message: string; status_code?: number }
 }
 
@@ -55,6 +58,7 @@ export const submitTurn = (chatId: string, question: string, key: string) =>
 export function statusAfter(event: TurnEvent): TurnStatus {
   switch (event.kind) {
     case "answer_ready":
+    case "chart_ready":
       return "completed"
     case "clarification":
       return "clarification"
@@ -73,7 +77,7 @@ export function subscribeToTurn(
 ) {
   const source = new EventSource(`/api/turns/${turnId}/events?after=${after}`)
   const events: EventKind[] = [
-    "metric_selected", "sql_generated", "validating", "running", "repairing", "answer_ready", "clarification", "error",
+    "metric_selected", "sql_generated", "validating", "running", "repairing", "answer_ready", "chart_ready", "clarification", "error",
   ]
   source.onopen = () => onConnection("connected")
   source.onerror = (event) => {

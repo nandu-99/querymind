@@ -5,8 +5,9 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from http.client import HTTPConnection
+from io import BytesIO
 from threading import Event, Thread
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import psycopg
@@ -15,13 +16,14 @@ from fastapi.testclient import TestClient
 
 from querymind.api import build_app
 from querymind.chat.store import ChatStore
-from querymind.database import PostgresExecutor
+from querymind.database import PostgresExecutor, QueryResult
 from querymind.metric_tool import MetricDefinitionTool
-from querymind.model import QueryPlan
+from querymind.model import GroqQueryModel, QueryPlan
 from querymind.sql_policy import validate_sql
 from querymind.sql_semantics import DELIVERY_JOIN_HINT
 from querymind.workflow import QueryWorkflow
 from test_query_workflow import QUESTION, REFERENCE_SQL
+from test_returns_investigation import BREAKDOWN_QUESTION, CATALOG, RANK_QUESTION
 
 
 class FixtureModel:
@@ -83,6 +85,54 @@ class ChatApiTests(unittest.TestCase):
                 ["Bengaluru", "9098.00"], ["Hyderabad", "6497.00"], ["Pune", "4399.00"],
             ])
             self.assertEqual(self.model.calls, 1)
+
+            chart_turn = client.post(endpoint, json={"question": "Show that as a bar chart."},
+                                     headers={"Idempotency-Key": str(uuid4())})
+            chart_stream = client.get(chart_turn.json()["events_url"])
+            self.assertIn("event: chart_ready", chart_stream.text)
+            self.assertNotIn("sql_generated", chart_stream.text)
+            chart = client.get(chat_path).json()["turns"][-1]["events"][-1]["data"]["chart"]
+            self.assertEqual(chart["kind"], "bar")
+            self.assertEqual(chart["result"], turns[0]["events"][-1]["data"]["result"])
+            self.assertEqual(self.model.calls, 1)
+
+    def test_chart_followup_reuses_rows_without_model_or_analytics_calls(self):
+        provider = GroqQueryModel("test-key")
+        executor = PostgresExecutor(os.environ["QUERYMIND_TEST_DATABASE_URL"])
+        replies = [
+            {"choices": [{"message": {"tool_calls": [{
+                "type": "function", "function": {"name": "get_metric_definition",
+                                                 "arguments": '{"metric_id":"captured_payments"}'},
+            }]}}], "usage": {"prompt_tokens": 10, "completion_tokens": 4}},
+            {"choices": [{"message": {"content": json.dumps({"sql": REFERENCE_SQL, "clarification": ""})}}],
+             "usage": {"prompt_tokens": 20, "completion_tokens": 5}},
+        ]
+        with (
+            patch("querymind.model.urlopen", side_effect=[BytesIO(json.dumps(reply).encode()) for reply in replies]) as http,
+            patch.object(executor, "execute", wraps=executor.execute) as execute,
+            patch.object(executor, "load_catalog", wraps=executor.load_catalog) as catalog,
+        ):
+            workflow = QueryWorkflow(provider, executor, catalog, metric_tool=MetricDefinitionTool(provider, self.store))
+            with TestClient(build_app(self.store, workflow)) as client:
+                chat_id = client.post("/api/chats").json()["id"]
+                path = f"/api/chats/{chat_id}"
+                for question, terminal in ((QUESTION, "answer_ready"), ("Show that as a bar chart.", "chart_ready")):
+                    response = client.post(f"{path}/turns", json={"question": question},
+                                           headers={"Idempotency-Key": str(uuid4())})
+                    self.assertEqual(response.status_code, 202)
+                    self.assertIn(f"event: {terminal}", client.get(response.json()["events_url"]).text)
+                analysis, followup = [turn["events"][-1]["data"] for turn in client.get(path).json()["turns"]]
+
+        self.assertEqual(followup["chart"]["result"], analysis["result"])
+        self.assertEqual(http.call_count, 2)
+        execute.assert_called_once()
+        catalog.assert_called_once()
+        self.assertEqual({key: analysis["performance"][key] for key in (
+            "model_requests", "analytics_queries", "prompt_tokens", "completion_tokens",
+        )}, {"model_requests": 2, "analytics_queries": 1, "prompt_tokens": 30, "completion_tokens": 9})
+        counts = {key: value for key, value in followup["performance"].items() if key != "turn_ms"}
+        self.assertTrue(all(value == 0 for value in counts.values()), counts)
+        self.assertGreaterEqual(analysis["performance"]["turn_ms"], analysis["performance"]["analytics_database_ms"])
 
     def test_stream_repairs_delivery_address_join_before_execution(self):
         invalid = REFERENCE_SQL.replace("addresses.id = orders.delivery_address_id", "addresses.customer_id = orders.id")
@@ -147,6 +197,76 @@ class ChatApiTests(unittest.TestCase):
         self.assertEqual(trace["tables"], ["addresses", "order_items", "orders", "payments", "products"])
         self.assertIn("Count each payment capture once", model.plan.call_args.kwargs["context"])
         model.complete.assert_called_once()
+
+    def test_performance_clarification_restores_scope_from_chat_history(self):
+        question = "Which delivery city performed better in October 2025, Hyderabad or Pune?"
+        model = Mock()
+        model.plan.return_value = QueryPlan(sql="""
+            SELECT a.city, count(*) FROM marketplace.orders o
+            JOIN marketplace.addresses a ON a.id = o.delivery_address_id
+            WHERE o.status = 'delivered' AND a.city IN ('Hyderabad', 'Pune')
+              AND o.ordered_at >= DATE '2025-10-01' AND o.ordered_at < DATE '2025-11-01'
+            GROUP BY a.city ORDER BY a.city
+        """)
+        executor = PostgresExecutor(os.environ["QUERYMIND_TEST_DATABASE_URL"])
+        workflow = QueryWorkflow(model, executor, executor.load_catalog)
+
+        def send(client, path, text):
+            response = client.post(f"{path}/turns", json={"question": text}, headers={"Idempotency-Key": str(uuid4())})
+            self.assertEqual(response.status_code, 202)
+            return client.get(response.json()["events_url"]).text
+
+        with TestClient(build_app(self.store, workflow)) as client:
+            chat_id = client.post("/api/chats").json()["id"]
+            chat_path = f"/api/chats/{chat_id}"
+            for text in (question, "You decide."):
+                stream = send(client, chat_path, text)
+                self.assertIn("event: clarification", stream)
+                self.assertNotIn("event: sql_generated", stream)
+            model.plan.assert_not_called()
+
+        with TestClient(build_app(ChatStore(self.store.dsn), workflow)) as client:
+            stream = send(client, chat_path, "Use delivered order count.")
+            self.assertIn("event: answer_ready", stream)
+            turn = client.get(chat_path).json()["turns"][-1]
+            self.assertEqual(turn["events"][-1]["data"]["result"]["rows"], [["Hyderabad", 7], ["Pune", 7]])
+
+        model.plan.assert_called_once()
+        self.assertEqual(model.plan.call_args.kwargs["question"],
+                         f"Original question: {question}\nMetric clarification: Use delivered order count.")
+
+    def test_returns_investigation_preserves_scope_through_a_tie_and_reopen(self):
+        model, executor = Mock(), Mock()
+        executor.execute.side_effect = [
+            QueryResult(("city", "order_return_rate_pct"), (("Guwahati", "14.40"), ("Lucknow", "14.40"))),
+            QueryResult(("category", "returned_units"), (("Apparel", 15),)),
+        ]
+        workflow = QueryWorkflow(model, executor, lambda: CATALOG)
+
+        def send(client, path, question):
+            response = client.post(f"{path}/turns", json={"question": question}, headers={"Idempotency-Key": str(uuid4())})
+            self.assertEqual(response.status_code, 202)
+            return client.get(response.json()["events_url"]).text
+
+        with TestClient(build_app(self.store, workflow)) as client:
+            chat_id = client.post("/api/chats").json()["id"]
+            path = f"/api/chats/{chat_id}"
+            self.assertIn("event: answer_ready", send(client, path, RANK_QUESTION))
+            tie = send(client, path, BREAKDOWN_QUESTION)
+            self.assertIn("event: clarification", tie)
+            self.assertIn("Guwahati or Lucknow", tie)
+            self.assertEqual(executor.execute.call_count, 1)
+
+        with TestClient(build_app(ChatStore(self.store.dsn), workflow)) as client:
+            self.assertIn("event: answer_ready", send(client, path, "Use Lucknow."))
+            data = client.get(path).json()["turns"][-1]["events"][-1]["data"]
+        self.assertEqual(data["return_investigation"], {
+            "start": "2026-03-01", "end": "2026-04-01", "cities": ["Lucknow"], "awaiting_city": False,
+        })
+        clauses = data["trace"]["clauses"]
+        self.assertIn("a.city = 'Lucknow'", [clause["sql"] for clause in clauses])
+        self.assertEqual(sum(clause["date"] for clause in clauses), 2)
+        model.plan.assert_not_called()
 
     def test_processing_continues_without_an_event_listener(self):
         submitted = Event()

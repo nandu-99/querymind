@@ -62,6 +62,52 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual([event.kind for event in events], ["clarification"])
         executor.execute.assert_not_called()
 
+    def test_performance_comparison_without_measure_does_not_plan_sql(self):
+        model, executor, load_catalog = Mock(), Mock(), Mock()
+        workflow = QueryWorkflow(model, executor, load_catalog)
+        for question in (
+            "Which delivery city performed better in March 2026, Kochi or New Delhi?",
+            "Show the top-performing delivery cities in March.",
+            "Which city performed better on delivered orders?",
+            "Did Kochi or New Delhi fare better in March?",
+        ):
+            with self.subTest(question=question):
+                (event,) = workflow.run(question, previous_question="Show captured revenue in another region.")
+                self.assertEqual(event.kind, "clarification")
+                self.assertEqual(event.data["performance_question"], question)
+                self.assertIn("Should I compare by", event.data["message"])
+        model.plan.assert_not_called()
+        executor.execute.assert_not_called()
+        load_catalog.assert_not_called()
+
+    def test_comparison_uses_explicit_or_inherited_metric(self):
+        for question, previous in (
+            ("Which city performed better by delivered orders?", None),
+            ("Which delivery city performed better by on-time delivery rate?", None),
+            ("What about March instead? Which city performed better?", "Show on-time delivery rate for Kochi and New Delhi."),
+        ):
+            with self.subTest(question=question):
+                model, executor = Mock(), Mock()
+                model.plan.return_value = QueryPlan(sql=REFERENCE_SQL)
+                executor.execute.return_value = QueryResult(("count",), ((2,),))
+                events = list(QueryWorkflow(model, executor).run(question, previous_question=previous))
+                self.assertEqual(events[-1].kind, "answer_ready")
+                model.plan.assert_called_once()
+
+    def test_new_question_does_not_adopt_pending_comparison_scope(self):
+        model, executor = Mock(), Mock()
+        model.plan.return_value = QueryPlan(sql=REFERENCE_SQL)
+        executor.execute.return_value = QueryResult(("count",), ((2,),))
+        prior_question = "Which city performed better in March 2026, Kochi or New Delhi?"
+        question = "How many customers registered in June?"
+
+        events = list(QueryWorkflow(model, executor).run(
+            question, previous_question=prior_question, pending_performance_question=prior_question,
+        ))
+
+        self.assertEqual(events[-1].kind, "answer_ready")
+        self.assertEqual(model.plan.call_args.kwargs["question"], question)
+
     def test_disallowed_statement_never_reaches_executor(self):
         model = Mock()
         model.plan.return_value = QueryPlan(sql="CREATE TABLE summary (total numeric)")

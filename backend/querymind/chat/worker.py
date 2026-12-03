@@ -6,6 +6,7 @@ import psycopg
 
 from ..performance import TurnPerformance, capture_performance
 from ..workflow import QueryWorkflow, TurnEvent
+from .charts import chart_from_result, requested_chart
 from .store import TERMINAL_EVENTS, ChatStore
 
 logger = logging.getLogger(__name__)
@@ -22,7 +23,17 @@ def process_one_turn(store: ChatStore, workflow: QueryWorkflow) -> bool:
     turn_id: UUID = turn["id"]
     with capture_performance() as performance:
         try:
-            for event in workflow.run(turn["question"]):
+            chart = requested_chart(turn["question"])
+            prior = store.previous_analytics(turn_id, result_only=chart is not None)
+            if chart:
+                event = chart_from_result(chart, prior["result"] if prior else None)
+                store.append_event(turn_id, with_performance(event, performance))
+                return True
+            for event in workflow.run(
+                turn["question"], previous_question=prior["question"] if prior else None,
+                pending_performance_question=prior["performance_question"] if prior else None,
+                previous_returns=prior["return_investigation"] if prior else None,
+            ):
                 terminal = event.kind in TERMINAL_EVENTS
                 if terminal:
                     event = with_performance(event, performance)

@@ -1,17 +1,31 @@
 import { IconArrowRight, IconArrowUp } from "@tabler/icons-react"
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { getSchema } from "../schema/api"
 import { createChat, getChat, statusAfter, submitTurn, subscribeToTurn, type Turn } from "./api"
 import { TurnView } from "./TurnView"
 
+const returnsPrompt = "Which delivery city had the highest order return rate for March 2026?"
+const breakdownPrompt = "Which product categories contributed the most returned units there?"
+const chartPrompt = "Show that as a bar chart."
 const prompts = [
   "How much did customers pay for orders containing electronics, by delivery city?",
   "How many orders were delivered in each city?",
 ]
 
+function returnsFollowups(turn?: Turn) {
+  const event = turn?.events.at(-1)
+  if (event?.kind === "clarification" && event.data.return_investigation?.awaiting_city) {
+    return event.data.return_investigation.cities
+  }
+  if (event?.kind !== "answer_ready" || !event.data.return_investigation?.cities.length) return []
+  return event.data.result.columns.includes("city") ? [breakdownPrompt] : [chartPrompt]
+}
+
 export function ChatWorkspace({ chatId, onSubmitted }: { chatId?: string; onSubmitted: () => void }) {
   const navigate = useNavigate()
   const [turns, setTurns] = useState<Turn[]>([])
+  const [returnsAvailable, setReturnsAvailable] = useState(false)
   const [draft, setDraft] = useState("")
   const [loadState, setLoadState] = useState(chatId ? "loading" : "ready")
   const [loadAttempt, setLoadAttempt] = useState(0)
@@ -116,6 +130,19 @@ export function ChatWorkspace({ chatId, onSubmitted }: { chatId?: string; onSubm
   }
 
   const empty = loadState === "ready" && turns.length === 0
+  const followups = returnsFollowups(turns.at(-1))
+
+  useEffect(() => {
+    if (!empty) return
+    const controller = new AbortController()
+    getSchema(controller.signal).then(({ tables }) => {
+      if (controller.signal.aborted) return
+      const names = new Set(tables.map(({ name }) => name))
+      setReturnsAvailable(names.has("returns") && names.has("return_items"))
+    }).catch(() => {})
+    return () => controller.abort()
+  }, [empty])
+
   function choosePrompt(prompt: string) {
     setDraft(prompt)
     composer.current?.focus()
@@ -140,7 +167,7 @@ export function ChatWorkspace({ chatId, onSubmitted }: { chatId?: string; onSubm
               What would you like to know about your store?
             </h1>
             <div className="mt-8 max-w-[36rem] border-t border-edge">
-              {prompts.map((prompt) => (
+              {(returnsAvailable ? [returnsPrompt, ...prompts] : prompts).map((prompt) => (
                 <button
                   key={prompt}
                   disabled={sending}
@@ -162,6 +189,14 @@ export function ChatWorkspace({ chatId, onSubmitted }: { chatId?: string; onSubm
               </p>
             )}
             {loadState === "ready" && turns.map((turn) => <TurnView key={turn.id} turn={turn} />)}
+            {!disabled && followups.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {followups.map((prompt) => <button key={prompt} onClick={() => choosePrompt(prompt)}
+                  className="rounded-md border border-edge bg-white px-3 py-2 text-left text-sm hover:bg-selected">
+                  {prompt}
+                </button>)}
+              </div>
+            )}
             {loadState === "ready" && activeId && connection === "reconnecting" && (
               <p role="status" className="text-sm text-muted">Reconnecting to the query…</p>
             )}

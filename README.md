@@ -46,6 +46,16 @@ Use **Business definitions** to read or edit metric formulas, reporting dates, a
 
 On a completed answer, open **How this was calculated** to see the executed SQL, source tables, filters, and metric version. Saved answers retain their original definition when the glossary is edited.
 
+## Try a follow-up and chart
+
+With the full `1729` marketplace snapshot connected, start a new chat and send these questions in order.
+
+1. **“Which delivery city had the highest order return rate for March 2026?”** Guwahati leads at **14.40%**.
+2. **“Which product categories contributed the most returned units there?”** QueryMind retains the city and the March order window. Apparel leads with **6 returned units**. If cities tie, pick one of the suggested cities.
+3. **“Show that as a bar chart.”** QueryMind charts the saved result rows without another model request or analytics query.
+
+The guided investigation uses validated PostgreSQL queries and runs without Groq. For a model-backed clarification, ask **“Which delivery city performed better in March 2026, Kochi or New Delhi?”** Then reply **“On-time delivery rate.”** The reply uses the original cities and date range, even after reopening the conversation.
+
 ## Ask from the command line
 
 Use the fixture below or an existing marketplace snapshot. Apply the [read-only role migration](backend/db/migrations/002_query_reader.sql) to the database you want to query. For a local password-based connection, set the role password from psql with `\password querymind_reader`.

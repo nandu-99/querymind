@@ -1,9 +1,11 @@
 import * as Collapsible from "@radix-ui/react-collapsible"
 import { IconCheck, IconChevronDown, IconCopy } from "@tabler/icons-react"
-import { useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import type { QueryTrace, Result, Turn, TurnPerformance } from "./api"
 import { formatColumn, formatValue } from "./format"
+
+const ResultChart = lazy(() => import("./ResultChart"))
 
 export function TurnView({ turn }: { turn: Turn }) {
   const latest = turn.events.at(-1)
@@ -11,6 +13,7 @@ export function TurnView({ turn }: { turn: Turn }) {
   const proposed = turn.events.findLast((event) => event.kind === "sql_generated")
   const complete = latest?.kind === "answer_ready" ? latest.data : null
   const trace = complete?.trace
+  const chart = latest?.kind === "chart_ready" ? latest.data : null
   const status = latest?.kind === "validating" ? "Validating SQL…"
     : latest?.kind === "running" ? "Running query…"
     : latest?.kind === "repairing" ? "Repairing SQL…"
@@ -45,6 +48,18 @@ export function TurnView({ turn }: { turn: Turn }) {
             <p className="text-[15px] leading-relaxed">{complete.answer}</p>
             <ResultTable result={complete.result} />
             {trace && <CalculationDetails trace={trace} performance={complete.performance} />}
+          </>
+        )}
+        {chart && (
+          <>
+            <Suspense fallback={<p role="status" className="text-sm text-muted">Loading chart…</p>}>
+              <ResultChart chart={chart.chart} />
+            </Suspense>
+            {chart.performance && (
+              <p className="text-xs text-muted">
+                Reused saved rows · {chart.performance.model_requests} model requests · {chart.performance.analytics_queries} analytics queries
+              </p>
+            )}
           </>
         )}
         {(latest?.kind === "clarification" || latest?.kind === "error") && (

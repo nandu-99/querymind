@@ -8,7 +8,7 @@ from psycopg.types.json import Jsonb
 from ..workflow import TurnEvent
 
 TERMINAL_EVENTS = {
-    "answer_ready": "completed", "clarification": "clarification", "error": "failed",
+    "answer_ready": "completed", "chart_ready": "completed", "clarification": "clarification", "error": "failed",
 }
 TERMINAL_STATUSES = frozenset(TERMINAL_EVENTS.values())
 
@@ -153,6 +153,21 @@ class ChatStore:
                 INSERT INTO chat.turn_events (turn_id, sequence, kind, data) VALUES (%s, %s, %s, %s)
                 """, (turn_id, row["event_sequence"], event.kind, Jsonb(event.data)))
             return True
+
+    def previous_analytics(self, turn_id: UUID, *, result_only: bool = False) -> dict | None:
+        kinds = ["answer_ready"] if result_only else ["answer_ready", "clarification"]
+        with self.connect() as connection:
+            return connection.execute("""
+                SELECT t.question, e.data->'result' AS result,
+                       e.data->>'performance_question' AS performance_question,
+                       e.data->'return_investigation' AS return_investigation
+                FROM chat.turns AS current
+                JOIN chat.turns AS t ON t.conversation_id = current.conversation_id
+                    AND (t.created_at, t.id) < (current.created_at, current.id)
+                JOIN chat.turn_events AS e ON e.turn_id = t.id AND e.kind = ANY(%s)
+                WHERE current.id = %s
+                ORDER BY t.created_at DESC, t.id DESC, e.sequence DESC LIMIT 1
+                """, (kinds, turn_id)).fetchone()
 
     def read_events(self, turn_id: UUID, after: int) -> EventBatch | None:
         with self.connect() as connection:
